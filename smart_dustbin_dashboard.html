@@ -1,0 +1,3905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SmartBin City Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+/* ══════════════════════════════════════════
+   ROOT VARIABLES
+══════════════════════════════════════════ */
+:root{
+  --bg:#0b1520; --surface:#111d2b; --card-bg:#16232f; --border:#1e3044;
+  --green:#2ecc71; --green-dim:rgba(46,204,113,.18); --green-glow:rgba(46,204,113,.35);
+  --yellow:#f4c542; --yellow-dim:rgba(244,197,66,.15); --yellow-glow:rgba(244,197,66,.35);
+  --red:#e74c3c; --red-dim:rgba(231,76,60,.15); --red-glow:rgba(231,76,60,.45);
+  --blue:#4fc3f7; --purple:#a78bfa; --orange:#fb923c;
+  --text:#e8f0fe; --muted:#6b8aaa; --muted2:#4a6680;
+  --radius:22px; --card-w:245px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:'Nunito',sans-serif;color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;
+  background-image:linear-gradient(rgba(79,195,247,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.03) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;}
+
+/* ══════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════ */
+header{
+  position:relative;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  padding:14px 28px;
+  background:rgba(11,21,32,.97);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(12px);
+}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{
+  width:44px;height:44px;
+  background:linear-gradient(135deg,var(--blue),#1565c0);
+  border-radius:13px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;box-shadow:0 0 22px rgba(79,195,247,.45);
+}
+.logo-text h1{
+  font-family:'Space Grotesk',sans-serif;font-size:1.15rem;font-weight:700;
+  background:linear-gradient(90deg,#4fc3f7,#81d4fa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.logo-text span{font-size:.68rem;color:var(--muted);}
+
+/* Live clock */
+.header-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.live-clock{
+  display:flex;flex-direction:column;align-items:flex-end;
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:12px;padding:7px 14px;
+}
+.clock-time{
+  font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:700;
+  color:var(--blue);letter-spacing:.5px;line-height:1;
+}
+.clock-date{font-size:.65rem;color:var(--muted);font-weight:700;margin-top:2px;}
+
+/* Live indicator */
+.live-badge{
+  display:flex;align-items:center;gap:7px;
+  background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.25);
+  border-radius:30px;padding:6px 12px;font-size:.75rem;font-weight:800;color:var(--green);
+}
+.live-pulse{width:8px;height:8px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:lpulse .9s ease-in-out infinite;}
+@keyframes lpulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.4);opacity:.6;}}
+
+/* ══════════════════════════════════════════
+   KPI SUMMARY BAR
+══════════════════════════════════════════ */
+.kpi-bar{
+  position:relative;z-index:10;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:0;
+  background:rgba(10,18,28,.7);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(8px);
+}
+/* filter-active notice inside KPI bar */
+.kpi-filter-notice{
+  display:none;
+  grid-column:1/-1;
+  align-items:center;justify-content:space-between;
+  padding:7px 22px;
+  background:rgba(79,195,247,.07);
+  border-bottom:1px solid rgba(79,195,247,.15);
+  font-size:.73rem;font-weight:800;color:var(--blue);gap:10px;
+}
+.kpi-filter-notice.visible{display:flex;}
+.kfn-label{display:flex;align-items:center;gap:7px;}
+.kfn-reset{
+  cursor:pointer;padding:3px 10px;border-radius:20px;
+  background:rgba(79,195,247,.12);border:1px solid rgba(79,195,247,.25);
+  color:var(--blue);font-size:.7rem;font-weight:800;transition:background .2s;
+}
+.kfn-reset:hover{background:rgba(79,195,247,.22);}
+.kpi-item{
+  display:flex;align-items:center;gap:14px;
+  padding:14px 22px;
+  border-right:1px solid var(--border);
+  transition:background .2s;
+  cursor:default;
+}
+.kpi-item:last-child{border-right:none;}
+.kpi-item:hover{background:rgba(79,195,247,.04);}
+.kpi-icon{
+  width:42px;height:42px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;flex-shrink:0;
+}
+.kpi-icon.blue{background:rgba(79,195,247,.12);border:1px solid rgba(79,195,247,.2);}
+.kpi-icon.green{background:var(--green-dim);border:1px solid rgba(46,204,113,.2);}
+.kpi-icon.yellow{background:var(--yellow-dim);border:1px solid rgba(244,197,66,.2);}
+.kpi-icon.red{background:var(--red-dim);border:1px solid rgba(231,76,60,.2);}
+.kpi-icon.orange{background:rgba(251,146,60,.12);border:1px solid rgba(251,146,60,.2);}
+.kpi-data{}
+.kpi-num{font-family:'Space Grotesk',sans-serif;font-size:1.45rem;font-weight:700;line-height:1;}
+.kpi-num.blue{color:var(--blue);}
+.kpi-num.green{color:var(--green);}
+.kpi-num.yellow{color:var(--yellow);}
+.kpi-num.red{color:var(--red);}
+.kpi-num.orange{color:var(--orange);}
+.kpi-label{font-size:.68rem;color:var(--muted);font-weight:700;letter-spacing:.3px;margin-top:2px;}
+
+/* ══════════════════════════════════════════
+   CONTROLS BAR
+══════════════════════════════════════════ */
+.controls{
+  position:relative;z-index:10;
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  padding:12px 28px;
+  background:rgba(8,15,24,.55);
+  border-bottom:1px solid var(--border);
+}
+.ctrl-btn{
+  display:flex;align-items:center;gap:7px;padding:9px 18px;
+  border:1.5px solid var(--border);border-radius:50px;
+  background:var(--card-bg);color:var(--text);
+  font-family:'Nunito',sans-serif;font-size:.82rem;font-weight:800;
+  cursor:pointer;transition:all .2s;user-select:none;position:relative;
+}
+.ctrl-btn .cbadge{
+  background:rgba(255,255,255,.12);border-radius:20px;
+  padding:1px 7px;font-size:.7rem;font-weight:900;margin-left:2px;
+}
+.ctrl-btn:hover{transform:translateY(-2px);box-shadow:0 5px 18px rgba(0,0,0,.35);}
+.ctrl-btn.active,.ctrl-btn:active{transform:scale(.96);}
+.ctrl-btn.btn-all{border-color:rgba(79,195,247,.5);color:var(--blue);}
+.ctrl-btn.btn-all.active{background:rgba(79,195,247,.1);}
+.ctrl-btn.btn-empty{border-color:rgba(46,204,113,.5);color:var(--green);}
+.ctrl-btn.btn-empty.active{background:var(--green-dim);}
+.ctrl-btn.btn-medium{border-color:rgba(244,197,66,.5);color:var(--yellow);}
+.ctrl-btn.btn-medium.active{background:var(--yellow-dim);}
+.ctrl-btn.btn-full{border-color:rgba(231,76,60,.5);color:var(--red);}
+.ctrl-btn.btn-full.active{background:var(--red-dim);}
+.ctrl-btn.btn-refresh{margin-left:auto;border-color:rgba(167,139,250,.4);color:var(--purple);}
+.ctrl-btn.btn-refresh.active{background:rgba(167,139,250,.08);}
+.ctrl-btn.btn-refresh:hover .ri{animation:spin .5s linear;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* sort label */
+.sort-label{font-size:.72rem;font-weight:800;color:var(--muted);margin-left:6px;}
+.sort-select{
+  background:var(--card-bg);border:1.5px solid var(--border);border-radius:10px;
+  color:var(--text);font-family:'Nunito',sans-serif;font-size:.78rem;font-weight:700;
+  padding:6px 10px;cursor:pointer;outline:none;
+}
+
+/* ══════════════════════════════════════════
+   SKELETON SCREENS
+══════════════════════════════════════════ */
+@keyframes shimmer{
+  0%  { background-position: -600px 0; }
+  100%{ background-position:  600px 0; }
+}
+.skeleton-card{
+  background:var(--card-bg);
+  border:2px solid var(--border);
+  border-radius:var(--radius);
+  padding:22px 18px 16px;
+  display:flex;flex-direction:column;align-items:center;gap:13px;
+  pointer-events:none;
+  animation:cin .4s cubic-bezier(.34,1.3,.64,1) both;
+}
+/* individual shimmer blocks */
+.sk{
+  border-radius:8px;
+  background:linear-gradient(90deg,
+    var(--border) 25%,
+    rgba(255,255,255,.07) 50%,
+    var(--border) 75%
+  );
+  background-size:600px 100%;
+  animation:shimmer 1.4s infinite linear;
+}
+.sk-badge   { width:60px; height:14px; border-radius:6px; align-self:flex-start; }
+.sk-graphic {
+  width:90px; height:112px; border-radius:14px;
+  background:linear-gradient(90deg,var(--border) 25%,rgba(255,255,255,.07) 50%,var(--border) 75%);
+  background-size:600px 100%;
+  animation:shimmer 1.4s infinite linear;
+}
+.sk-title   { width:70px;  height:14px; }
+.sk-emoji   { width:36px;  height:36px; border-radius:50%; }
+.sk-bar     { width:100%;  height:8px;  border-radius:10px; }
+.sk-time    { width:90px;  height:10px; border-radius:6px; }
+.sk-pills   { display:flex; gap:6px; width:100%; }
+.sk-pill    { width:65px;  height:20px; border-radius:20px; }
+.sk-tap     { width:28px;  height:28px; border-radius:50%; }
+
+/* staggered fade-out transition when real cards replace skeletons */
+.skeleton-card{
+  transition:opacity .3s;
+}
+
+/* page-level loading overlay — only on very first paint */
+#page-loader{
+  position:fixed;inset:0;z-index:2000;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .5s, visibility .5s;
+}
+#page-loader.done{ opacity:0; visibility:hidden; pointer-events:none; }
+.loader-icon{ font-size:3rem; animation:lpulse 1s ease-in-out infinite; }
+.loader-bar-wrap{
+  width:220px;height:4px;background:var(--border);border-radius:4px;overflow:hidden;
+}
+.loader-bar-fill{
+  height:100%;width:0%;border-radius:4px;
+  background:linear-gradient(90deg,var(--blue),var(--green));
+  transition:width .08s linear;
+}
+.loader-text{
+  font-size:.8rem;font-weight:800;color:var(--muted);letter-spacing:.4px;
+}
+.grid-wrapper{position:relative;z-index:5;padding:26px 28px 52px;}
+.bins-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(var(--card-w),1fr));
+  gap:22px;
+  align-items:start;
+}
+
+/* ══════════════════════════════════════════
+   BIN CARD — base
+══════════════════════════════════════════ */
+.bin-card{
+  position:relative;
+  background:var(--card-bg);
+  border:2px solid var(--border);
+  border-radius:var(--radius);
+  padding:22px 18px 16px;
+  display:flex;flex-direction:column;align-items:center;gap:11px;
+  cursor:pointer;
+  transition:transform .32s cubic-bezier(.34,1.56,.64,1),box-shadow .32s,border-color .3s,background .3s;
+  animation:cin .5s cubic-bezier(.34,1.3,.64,1) both;
+}
+.bin-card:hover{transform:translateY(-9px) scale(1.025);box-shadow:0 24px 55px rgba(0,0,0,.55);}
+@keyframes cin{from{opacity:0;transform:translateY(32px) scale(.93);}to{opacity:1;transform:none;}}
+.bin-card:nth-child(1){animation-delay:.04s;}.bin-card:nth-child(2){animation-delay:.1s;}
+.bin-card:nth-child(3){animation-delay:.16s;}.bin-card:nth-child(4){animation-delay:.22s;}
+.bin-card:nth-child(5){animation-delay:.28s;}.bin-card:nth-child(6){animation-delay:.34s;}
+.bin-card:nth-child(7){animation-delay:.40s;}.bin-card:nth-child(8){animation-delay:.46s;}
+
+/* Status tints */
+.bin-card.status-low{border-color:rgba(46,204,113,.4);}
+.bin-card.status-medium{border-color:rgba(244,197,66,.4);}
+.bin-card.status-full{
+  border-color:rgba(231,76,60,.75);
+  background:linear-gradient(160deg,#1a1a2e 0%,rgba(90,20,20,.35) 100%);
+  animation:cin .5s cubic-bezier(.34,1.3,.64,1) both, fpulse 1.6s ease-in-out infinite;
+}
+@keyframes fpulse{0%,100%{box-shadow:0 0 20px 3px var(--red-glow);}50%{box-shadow:0 0 44px 12px var(--red-glow);}}
+
+/* FULL bins — URGENT BANNER */
+.urgent-banner{
+  display:none;width:100%;
+  background:linear-gradient(90deg,rgba(231,76,60,.25),rgba(231,76,60,.1));
+  border:1px solid rgba(231,76,60,.35);border-radius:10px;
+  padding:6px 10px;text-align:center;
+  font-size:.7rem;font-weight:900;color:var(--red);letter-spacing:.6px;
+  animation:blink-banner 1.2s ease-in-out infinite;
+}
+.status-full .urgent-banner{display:block;}
+@keyframes blink-banner{0%,100%{opacity:1;}50%{opacity:.5;}}
+
+/* Location badge */
+.location-badge{
+  position:absolute;top:12px;left:12px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);
+  border-radius:7px;padding:2px 8px;
+  font-size:.65rem;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;
+}
+/* Alert bell */
+.alert-badge{
+  position:absolute;top:10px;right:10px;
+  background:var(--red);border-radius:50%;width:26px;height:26px;
+  display:flex;align-items:center;justify-content:center;font-size:12px;
+  box-shadow:0 0 14px var(--red);
+  animation:shake 1.1s ease-in-out infinite;opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.status-full .alert-badge{opacity:1;pointer-events:auto;}
+@keyframes shake{0%,100%{transform:rotate(0);}18%{transform:rotate(-14deg);}36%{transform:rotate(14deg);}54%{transform:rotate(-9deg);}72%{transform:rotate(9deg);}}
+
+/* ══════════════════════════════════════════
+   BIN GRAPHIC
+══════════════════════════════════════════ */
+.bin-graphic{position:relative;width:112px;height:134px;flex-shrink:0;}
+.bin-lid{
+  position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:96px;height:15px;border-radius:6px 6px 4px 4px;
+  background:linear-gradient(180deg,#374e62,#2c3e50);z-index:3;
+  transition:transform .42s cubic-bezier(.34,1.4,.64,1);transform-origin:center bottom;
+  box-shadow:0 2px 8px rgba(0,0,0,.4);
+}
+.bin-lid::after{content:'';position:absolute;top:-5px;left:50%;transform:translateX(-50%);
+  width:30px;height:9px;border-radius:4px;background:#3d5166;}
+.bin-card:hover .bin-lid{transform:translateX(-50%) rotate(-38deg) translateY(-5px);}
+.bin-body{
+  position:absolute;top:17px;left:50%;transform:translateX(-50%);
+  width:92px;height:114px;border-radius:8px 8px 20px 20px;
+  background:linear-gradient(180deg,#192a3a,#152234);
+  border:2px solid #253545;overflow:hidden;z-index:1;
+  box-shadow:inset 0 0 18px rgba(0,0,0,.3);
+}
+.bin-body::before{content:'';position:absolute;inset:0;z-index:4;
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 13px,rgba(255,255,255,.025) 13px,rgba(255,255,255,.025) 15px);}
+/* shine */
+.bin-body::after{content:'';position:absolute;top:0;left:6px;width:14px;bottom:0;z-index:5;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 60%);border-radius:0 0 4px 4px;pointer-events:none;}
+.bin-fill{
+  position:absolute;bottom:0;left:0;right:0;height:0%;
+  transition:height 1.5s cubic-bezier(.4,0,.2,1);z-index:2;border-radius:0 0 18px 18px;
+}
+.bin-fill::after{content:'';position:absolute;top:-5px;left:0;right:0;height:10px;
+  background:rgba(255,255,255,.14);border-radius:50%;animation:wave 2.2s ease-in-out infinite;}
+@keyframes wave{0%,100%{transform:scaleX(1) translateY(0);}50%{transform:scaleX(1.06) translateY(-2px);}}
+.status-low .bin-fill{background:linear-gradient(to top,#196e3a,var(--green));}
+.status-medium .bin-fill{background:linear-gradient(to top,#9a6c00,var(--yellow));}
+.status-full .bin-fill{background:linear-gradient(to top,#7a0000,var(--red));}
+.bin-symbol{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:20px;z-index:6;opacity:.5;}
+
+/* ══════════════════════════════════════════
+   CARD INFO
+══════════════════════════════════════════ */
+.bin-info{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;}
+.bin-name{font-size:.98rem;font-weight:900;letter-spacing:.2px;}
+.status-emoji{font-size:1.65rem;transition:transform .3s;line-height:1;}
+.bin-card:hover .status-emoji{transform:scale(1.22) rotate(-10deg);}
+.percent-row{display:flex;align-items:center;gap:8px;width:100%;}
+.percent-bar-track{flex:1;height:8px;background:rgba(255,255,255,.07);border-radius:10px;overflow:hidden;}
+.percent-bar-fill{height:100%;width:0%;border-radius:10px;transition:width 1.5s cubic-bezier(.4,0,.2,1) .2s;}
+.status-low .percent-bar-fill{background:linear-gradient(90deg,#196e3a,var(--green));}
+.status-medium .percent-bar-fill{background:linear-gradient(90deg,#9a6c00,var(--yellow));}
+.status-full .percent-bar-fill{background:linear-gradient(90deg,#7a0000,var(--red));}
+.percent-num{font-size:.82rem;font-weight:900;min-width:34px;text-align:right;font-family:'Space Grotesk',sans-serif;}
+.status-low .percent-num{color:var(--green);}
+.status-medium .percent-num{color:var(--yellow);}
+.status-full .percent-num{color:var(--red);}
+.last-updated{font-size:.64rem;color:var(--muted2);}
+
+/* tap hint — icon only */
+.tap-hint{
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(79,195,247,.1);border:1px solid rgba(79,195,247,.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.85rem;
+  transition:background .2s,transform .2s;
+}
+.bin-card:hover .tap-hint{background:rgba(79,195,247,.2);transform:scale(1.1);}
+
+/* mini sensor strip on card */
+.card-sensors{
+  display:flex;gap:6px;width:100%;justify-content:center;flex-wrap:wrap;
+}
+.cs-pill{
+  display:flex;align-items:center;gap:4px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+  border-radius:20px;padding:3px 9px;font-size:.66rem;font-weight:800;color:var(--muted);
+}
+.cs-pill.warn{color:var(--yellow);border-color:rgba(244,197,66,.25);}
+.cs-pill.danger{color:var(--red);border-color:rgba(231,76,60,.3);}
+
+/* ══════════════════════════════════════════
+   EMPTY
+══════════════════════════════════════════ */
+.empty-state{display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  padding:70px 0;color:var(--muted);font-size:1.1rem;font-weight:700;text-align:center;}
+.empty-state span{font-size:3.5rem;}
+
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
+#toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:linear-gradient(135deg,#c0392b,var(--red));
+  color:#fff;border-radius:16px;padding:13px 20px;
+  font-weight:800;font-size:.86rem;
+  box-shadow:0 10px 35px rgba(231,76,60,.55);
+  display:flex;align-items:center;gap:10px;
+  transform:translateY(90px);opacity:0;
+  transition:all .4s cubic-bezier(.34,1.4,.64,1);pointer-events:none;
+}
+#toast.show{transform:translateY(0);opacity:1;}
+
+/* ══════════════════════════════════════════
+   MODAL OVERLAY
+══════════════════════════════════════════ */
+#modal-overlay{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(5,10,18,.88);backdrop-filter:blur(16px);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+#modal-overlay.open{opacity:1;pointer-events:auto;}
+#modal{
+  position:relative;width:100%;max-width:820px;max-height:92vh;overflow-y:auto;
+  background:var(--surface);border:1.5px solid var(--border);border-radius:26px;
+  transform:scale(.86) translateY(40px);
+  transition:transform .42s cubic-bezier(.34,1.3,.64,1);
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+#modal-overlay.open #modal{transform:scale(1) translateY(0);}
+
+/* Modal header */
+.modal-header{
+  position:sticky;top:0;z-index:5;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  padding:18px 24px 16px;
+  background:rgba(13,20,32,.98);border-bottom:1px solid var(--border);
+  border-radius:26px 26px 0 0;backdrop-filter:blur(6px);
+}
+.modal-bin-id{display:flex;align-items:center;gap:12px;}
+.modal-bin-icon{font-size:2.1rem;}
+.modal-title-group h2{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:700;}
+.modal-title-group p{font-size:.74rem;color:var(--muted);}
+.mh-right{display:flex;align-items:center;gap:10px;}
+.modal-status-badge{display:flex;align-items:center;gap:7px;padding:7px 15px;border-radius:40px;font-weight:800;font-size:.8rem;}
+.modal-close{
+  background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:50%;
+  width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+  font-size:1rem;cursor:pointer;transition:all .2s;color:var(--text);flex-shrink:0;
+}
+.modal-close:hover{background:rgba(231,76,60,.18);border-color:var(--red);}
+
+/* Modal body */
+.modal-body{padding:22px;display:flex;flex-direction:column;gap:18px;}
+
+/* Alert row */
+.modal-alerts{display:flex;gap:9px;flex-wrap:wrap;}
+.m-alert{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:11px;font-size:.78rem;font-weight:800;}
+.m-alert.ok{background:rgba(46,204,113,.09);border:1px solid rgba(46,204,113,.22);color:var(--green);}
+.m-alert.warn{background:rgba(244,197,66,.09);border:1px solid rgba(244,197,66,.22);color:var(--yellow);}
+.m-alert.danger{background:rgba(231,76,60,.09);border:1px solid rgba(231,76,60,.28);color:var(--red);
+  animation:malert 1.3s ease-in-out infinite;}
+@keyframes malert{0%,100%{box-shadow:none;}50%{box-shadow:0 0 14px rgba(231,76,60,.28);}}
+
+/* Fill gauge */
+.fill-gauge-section{
+  display:flex;align-items:center;gap:22px;
+  background:var(--card-bg);border:1px solid var(--border);border-radius:18px;padding:20px 24px;
+}
+.gauge-circle{position:relative;flex-shrink:0;}
+.gauge-circle svg{transform:rotate(-90deg);}
+.gauge-bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:10;}
+.gauge-fill{fill:none;stroke-width:10;stroke-linecap:round;stroke-dasharray:283;stroke-dashoffset:283;
+  transition:stroke-dashoffset 1.5s cubic-bezier(.4,0,.2,1) .2s;}
+.gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.gauge-pct{font-size:1.7rem;font-weight:900;font-family:'Space Grotesk',sans-serif;line-height:1;}
+.gauge-lbl{font-size:.58rem;color:var(--muted);font-weight:700;letter-spacing:.6px;margin-top:2px;}
+.fill-meta{flex:1;}
+.fill-meta h3{font-size:.96rem;font-weight:800;margin-bottom:5px;}
+.fill-meta p{font-size:.78rem;color:var(--muted);line-height:1.55;}
+.fill-bar-tall{width:100%;height:12px;background:rgba(255,255,255,.06);border-radius:10px;overflow:hidden;margin-top:10px;}
+.fill-bar-inner{height:100%;width:0%;border-radius:10px;transition:width 1.5s cubic-bezier(.4,0,.2,1) .3s;}
+
+/* Sensor grid */
+.sensor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;}
+.sensor-card{
+  background:var(--card-bg);border:1.5px solid var(--border);border-radius:16px;
+  padding:16px 14px 13px;display:flex;flex-direction:column;gap:8px;
+  transition:transform .22s,box-shadow .22s;position:relative;overflow:hidden;
+}
+.sensor-card::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 70% -10%,var(--sc-col,transparent) 0%,transparent 60%);
+  opacity:.12;pointer-events:none;}
+.sensor-card:hover{transform:translateY(-4px);box-shadow:0 10px 28px rgba(0,0,0,.35);}
+.sc-top{display:flex;align-items:center;gap:8px;}
+.sc-icon{font-size:1.45rem;}
+.sc-label{font-size:.67rem;font-weight:800;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;}
+.sc-value{font-size:1.7rem;font-weight:900;font-family:'Space Grotesk',sans-serif;}
+.sc-unit{font-size:.7rem;font-weight:700;color:var(--muted);margin-left:3px;}
+.sc-bar-track{height:6px;background:rgba(255,255,255,.06);border-radius:6px;overflow:hidden;}
+.sc-bar-fill{height:100%;width:0%;border-radius:6px;transition:width 1.3s cubic-bezier(.4,0,.2,1) .4s;}
+.sc-status{font-size:.68rem;font-weight:800;padding:3px 9px;border-radius:20px;display:inline-flex;align-items:center;gap:5px;width:fit-content;}
+.sc-desc{font-size:.67rem;color:var(--muted);line-height:1.4;}
+.ok{background:rgba(46,204,113,.12);color:var(--green);}
+.warn{background:rgba(244,197,66,.12);color:var(--yellow);}
+.danger{background:rgba(231,76,60,.12);color:var(--red);}
+
+/* GPS */
+.gps-card{grid-column:1/-1;}
+.gps-map-wrap{border-radius:13px;overflow:hidden;margin-top:5px;border:1.5px solid var(--border);position:relative;height:230px;}
+.gps-map-wrap iframe{width:100%;height:100%;border:none;display:block;filter:saturate(.88) brightness(.86);}
+.gps-map-loading{position:absolute;inset:0;background:var(--card-bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  font-size:.8rem;font-weight:700;color:var(--muted);pointer-events:none;transition:opacity .4s;}
+.gps-map-loading span{font-size:2rem;animation:gpsbounce .9s ease-in-out infinite;}
+@keyframes gpsbounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-7px);}}
+.gps-coords-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:7px;}
+.gps-coord-pill{display:flex;align-items:center;gap:5px;
+  background:rgba(79,195,247,.07);border:1px solid rgba(79,195,247,.18);
+  border-radius:8px;padding:4px 11px;font-size:.7rem;font-weight:800;color:var(--blue);
+  font-family:'Space Grotesk',sans-serif;letter-spacing:.2px;}
+.gps-open-btn{margin-left:auto;display:flex;align-items:center;gap:6px;
+  background:rgba(79,195,247,.1);border:1.5px solid rgba(79,195,247,.28);
+  border-radius:8px;padding:5px 13px;font-size:.7rem;font-weight:800;color:var(--blue);
+  cursor:pointer;text-decoration:none;transition:all .2s;}
+.gps-open-btn:hover{background:rgba(79,195,247,.2);transform:translateY(-1px);}
+
+/* History fill chart */
+.history-section{background:var(--card-bg);border:1px solid var(--border);border-radius:16px;padding:16px 18px;}
+.history-section h4{font-size:.75rem;font-weight:800;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;margin-bottom:12px;}
+.history-bars{display:flex;align-items:flex-end;gap:5px;height:60px;position:relative;}
+.hbar{
+  flex:1;border-radius:4px 4px 0 0;height:4px;min-width:0;
+  transition:height .95s cubic-bezier(.34,1.2,.64,1);opacity:.75;cursor:pointer;position:relative;
+}
+.hbar:hover{opacity:1;filter:brightness(1.25);}
+.hbar-tooltip{
+  position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:#1a2d3f;border:1px solid var(--border);border-radius:7px;
+  padding:4px 8px;font-size:.65rem;font-weight:800;color:var(--text);
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:10;
+}
+.hbar:hover .hbar-tooltip{opacity:1;}
+.history-labels{display:flex;gap:5px;margin-top:5px;}
+.hl{flex:1;text-align:center;font-size:.58rem;color:var(--muted);font-weight:700;}
+
+/* Cleaned timeline */
+.cleaned-section{background:var(--card-bg);border:1px solid var(--border);border-radius:16px;padding:18px 20px;}
+.cleaned-section h4{font-size:.75rem;font-weight:800;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;gap:7px;}
+.timeline{display:flex;flex-direction:column;gap:0;}
+.tl-item{display:flex;align-items:stretch;gap:0;}
+.tl-left{display:flex;flex-direction:column;align-items:center;width:34px;flex-shrink:0;}
+.tl-dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--border);
+  background:var(--surface);display:flex;align-items:center;justify-content:center;
+  font-size:.95rem;flex-shrink:0;z-index:1;transition:transform .25s;}
+.tl-item:hover .tl-dot{transform:scale(1.18);}
+.tl-line{flex:1;width:2px;background:linear-gradient(to bottom,var(--border),transparent);margin:0 auto;}
+.tl-item:last-child .tl-line{display:none;}
+.tl-content{background:var(--surface);border:1px solid var(--border);border-radius:13px;
+  padding:11px 15px;margin:0 0 11px 13px;flex:1;transition:border-color .22s,box-shadow .22s;}
+.tl-item:hover .tl-content{border-color:rgba(79,195,247,.3);box-shadow:0 4px 16px rgba(0,0,0,.3);}
+.tl-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-bottom:5px;}
+.tl-date{font-size:.78rem;font-weight:800;color:var(--text);}
+.tl-badge{font-size:.65rem;font-weight:800;padding:2px 9px;border-radius:20px;}
+.tl-badge.cleaned{background:rgba(46,204,113,.12);color:var(--green);border:1px solid rgba(46,204,113,.22);}
+.tl-badge.partial{background:rgba(244,197,66,.12);color:var(--yellow);border:1px solid rgba(244,197,66,.22);}
+.tl-badge.missed{background:rgba(231,76,60,.12);color:var(--red);border:1px solid rgba(231,76,60,.22);}
+.tl-meta{display:flex;gap:14px;flex-wrap:wrap;}
+.tl-meta-item{display:flex;align-items:center;gap:4px;font-size:.7rem;color:var(--muted);font-weight:700;}
+.tl-worker{display:flex;align-items:center;gap:7px;margin-top:7px;padding-top:7px;border-top:1px solid var(--border);}
+.tl-avatar{width:25px;height:25px;border-radius:50%;background:linear-gradient(135deg,var(--blue),#1565c0);
+  display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:900;color:#fff;flex-shrink:0;}
+.tl-wname{font-size:.73rem;font-weight:800;color:var(--text);}
+.tl-wrole{font-size:.64rem;color:var(--muted);}
+
+/* Next pickup */
+.next-pickup{display:flex;align-items:center;gap:12px;border-radius:12px;padding:11px 15px;margin-top:4px;}
+.next-pickup-icon{font-size:1.5rem;}
+.next-pickup-info strong{font-size:.83rem;font-weight:800;display:block;}
+.next-pickup-info span{font-size:.7rem;color:var(--muted);}
+
+/* ══════════════════════════════════════════
+   TAB NAVIGATION
+══════════════════════════════════════════ */
+.tab-nav{
+  position:relative;z-index:15;
+  display:flex;align-items:center;gap:0;
+  background:rgba(9,16,26,.98);
+  border-bottom:2px solid var(--border);
+  padding:0 28px;
+}
+.tab-btn{
+  display:flex;align-items:center;gap:8px;
+  padding:14px 22px;
+  font-family:'Nunito',sans-serif;font-size:.88rem;font-weight:800;
+  color:var(--muted);background:none;border:none;cursor:pointer;
+  border-bottom:3px solid transparent;margin-bottom:-2px;
+  transition:color .2s,border-color .2s;user-select:none;
+  white-space:nowrap;
+}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active.route-tab{color:#38bdf8;border-bottom-color:#38bdf8;}
+.tab-btn.active.route-tab .tab-badge{background:rgba(56,189,248,.18);color:#38bdf8;}
+
+/* ══════════════════════════════════════════
+   ROUTES VIEW — STANDALONE
+══════════════════════════════════════════ */
+#routes-view.active{display:flex!important;}
+
+/* top bar */
+.rv-topbar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  padding:16px 28px;background:rgba(8,15,24,.7);border-bottom:1px solid var(--border);
+}
+.rv-title{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:8px;}
+.rv-algo-badge{font-size:.66rem;color:var(--muted);font-weight:700;margin-top:3px;}
+.rv-topbar-left{display:flex;flex-direction:column;gap:2px;}
+
+/* KPI strip */
+.rv-kpi-strip{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  border-bottom:1px solid var(--border);background:rgba(10,18,28,.5);
+}
+.rv-kpi{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:14px 10px;border-right:1px solid var(--border);transition:background .2s;
+}
+.rv-kpi:last-child{border-right:none;}
+.rv-kpi:hover{background:rgba(255,255,255,.02);}
+.rv-kpi-icon{font-size:1.1rem;}
+.rv-kpi-val{font-family:'Space Grotesk',sans-serif;font-size:1.15rem;font-weight:700;color:#38bdf8;}
+.rv-kpi-lbl{font-size:.6rem;color:var(--muted);font-weight:700;text-align:center;letter-spacing:.3px;}
+
+/* 3-column main layout */
+.rv-main{
+  display:grid;
+  grid-template-columns:280px 1fr 320px;
+  min-height:520px;
+  border-bottom:1px solid var(--border);
+}
+
+/* Col 1 — truck selector */
+.rv-col-trucks{
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.rv-col-header{
+  padding:11px 16px;font-size:.74rem;font-weight:800;color:var(--muted);
+  letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:6px;background:rgba(10,18,28,.4);
+}
+#routeCardsList{flex:1;overflow-y:auto;padding:10px;}
+
+/* Truck selector card (compact) */
+.rtruck-card{
+  background:var(--card-bg);border:1.5px solid var(--border);border-radius:12px;
+  padding:12px 13px;cursor:pointer;margin-bottom:8px;
+  transition:border-color .2s,box-shadow .2s,background .2s;
+  animation:cin .4s cubic-bezier(.34,1.3,.64,1) both;
+  border-left-width:3px!important;
+}
+.rtruck-card:hover{box-shadow:0 4px 18px rgba(0,0,0,.35);}
+.rtruck-card.selected{background:rgba(56,189,248,.04);border-color:#38bdf8!important;}
+.rtruck-card.no-bins{opacity:.55;}
+.rtc-top{display:flex;align-items:center;gap:9px;margin-bottom:7px;}
+.rtc-avatar{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
+.rtc-info{flex:1;min-width:0;}
+.rtc-id{font-family:'Space Grotesk',sans-serif;font-size:.88rem;font-weight:700;}
+.rtc-driver{font-size:.68rem;color:var(--muted);font-weight:700;}
+.rtc-badge{font-size:.62rem;font-weight:800;padding:3px 8px;border-radius:20px;white-space:nowrap;}
+.rtc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:7px;}
+.rtc-stat{background:var(--surface);border-radius:7px;padding:5px 6px;text-align:center;}
+.rtc-stat-val{font-size:.82rem;font-weight:900;font-family:'Space Grotesk',sans-serif;}
+.rtc-stat-lbl{font-size:.56rem;color:var(--muted);font-weight:700;margin-top:1px;}
+.rtc-progress-label{display:flex;justify-content:space-between;margin-bottom:3px;}
+.rtc-progress-label span{font-size:.65rem;font-weight:700;color:var(--muted);}
+.rtc-progress-track{height:5px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;}
+.rtc-progress-fill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.4,0,.2,1) .3s;}
+
+/* Col 2 — map */
+.rv-col-map{
+  display:flex;flex-direction:column;border-right:1px solid var(--border);
+}
+.rv-map-header{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  padding:10px 16px;border-bottom:1px solid var(--border);background:rgba(10,18,28,.4);
+  font-size:.78rem;font-weight:800;color:var(--muted);
+}
+.rv-map-btns{display:flex;gap:6px;}
+.rvb{padding:5px 12px;border-radius:20px;border:1.5px solid var(--border);
+  background:var(--card-bg);color:var(--muted);font-family:'Nunito',sans-serif;
+  font-size:.7rem;font-weight:800;cursor:pointer;transition:all .2s;}
+.rvb:hover{color:var(--text);}
+.rvb.active{border-color:#38bdf8;color:#38bdf8;background:rgba(56,189,248,.08);}
+.rv-map-body{flex:1;position:relative;min-height:440px;background:var(--card-bg);}
+.rv-map-body iframe{position:absolute;inset:0;width:100%;height:100%;border:none;display:block;filter:saturate(.85) brightness(.84);}
+.route-map-overlay{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;background:var(--card-bg);
+  pointer-events:none;transition:opacity .4s;z-index:2;
+}
+
+/* Numbered markers bar */
+.rv-markers-bar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 14px;border-top:1px solid var(--border);
+  background:rgba(10,18,28,.5);
+}
+.rv-markers-label{font-size:.7rem;font-weight:800;color:var(--muted);}
+#rvMarkersList{display:flex;gap:6px;flex-wrap:wrap;}
+.rv-marker-pill{
+  display:flex;align-items:center;gap:5px;
+  padding:3px 10px;border-radius:20px;
+  font-size:.68rem;font-weight:800;cursor:pointer;transition:all .2s;
+  border:1px solid;
+}
+.rv-marker-pill:hover{transform:scale(1.05);}
+
+/* Col 3 — summary table */
+.rv-col-table{display:flex;flex-direction:column;overflow:hidden;}
+#routeSummaryTable{flex:1;overflow-y:auto;padding:10px 12px;}
+.rs-table{width:100%;border-collapse:collapse;}
+.rs-table th{font-size:.64rem;font-weight:800;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.4px;padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;}
+.rs-table td{padding:8px 10px;font-size:.76rem;font-weight:700;
+  border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle;}
+.rs-table tr:hover td{background:rgba(255,255,255,.02);}
+.rs-stop-num{
+  width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:.65rem;font-weight:900;flex-shrink:0;
+}
+.rs-priority{font-size:.62rem;font-weight:800;padding:2px 7px;border-radius:20px;}
+.rs-priority.CRITICAL{background:rgba(231,76,60,.14);color:var(--red);border:1px solid rgba(231,76,60,.3);}
+.rs-priority.HIGH    {background:rgba(244,197,66,.12);color:var(--yellow);border:1px solid rgba(244,197,66,.28);}
+.rs-priority.MEDIUM  {background:rgba(79,195,247,.1);color:var(--blue);border:1px solid rgba(79,195,247,.25);}
+.rs-priority.LOW     {background:rgba(46,204,113,.1);color:var(--green);border:1px solid rgba(46,204,113,.25);}
+.rs-fill-mini{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden;margin-top:3px;width:60px;}
+.rs-fill-mini-inner{height:100%;border-radius:3px;}
+.rs-section-head td{
+  font-size:.7rem;font-weight:900;color:#38bdf8;
+  background:rgba(56,189,248,.06);border-top:1px solid rgba(56,189,248,.15);
+  padding:8px 10px;
+}
+
+/* Comparison table at bottom */
+.rv-comparison{
+  padding:18px 28px 24px;
+  background:rgba(8,15,24,.5);
+  border-top:1px solid var(--border);
+}
+.rv-comp-title{font-size:.8rem;font-weight:800;color:var(--purple);
+  margin-bottom:12px;display:flex;align-items:center;gap:7px;}
+.rv-comp-table-wrap{overflow-x:auto;}
+.rv-comp-table{width:100%;border-collapse:collapse;}
+.rv-comp-table th{font-size:.66rem;font-weight:800;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.4px;padding:8px 14px;border-bottom:1px solid var(--border);
+  text-align:left;white-space:nowrap;}
+.rv-comp-table td{padding:10px 14px;font-size:.82rem;font-weight:700;
+  border-bottom:1px solid rgba(255,255,255,.04);}
+.rv-comp-table tr:hover td{background:rgba(255,255,255,.02);}
+.opt-val{color:var(--green);font-weight:900;}
+.unopt-val{color:var(--red);text-decoration:line-through;opacity:.6;}
+.saving-pill{background:rgba(46,204,113,.12);color:var(--green);border:1px solid rgba(46,204,113,.25);
+  border-radius:20px;padding:2px 8px;font-size:.68rem;font-weight:800;margin-left:6px;}
+.tab-badge{
+  background:rgba(255,255,255,.1);border-radius:20px;
+  padding:1px 8px;font-size:.7rem;font-weight:900;
+}
+.tab-btn.active .tab-badge{background:rgba(79,195,247,.18);color:var(--blue);}
+.tab-btn.active.truck-tab .tab-badge{background:rgba(251,146,60,.18);color:var(--orange);}
+
+/* ══════════════════════════════════════════
+   TRUCK KPI BAR
+══════════════════════════════════════════ */
+.truck-kpi-bar{
+  position:relative;z-index:10;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;
+  background:rgba(10,18,28,.7);border-bottom:1px solid var(--border);
+}
+.truck-kpi-bar .kpi-item{border-right:1px solid var(--border);}
+.truck-kpi-bar .kpi-item:last-child{border-right:none;}
+
+/* ══════════════════════════════════════════
+   TRUCK PANEL
+══════════════════════════════════════════ */
+#trucks-view{display:none;flex-direction:column;}
+#trucks-view.active{display:flex;}
+
+.trucks-layout{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0;
+  min-height:calc(100vh - 280px);
+}
+
+/* Left: truck cards list */
+.truck-list-panel{
+  border-right:1px solid var(--border);
+  padding:22px;
+  overflow-y:auto;
+  display:flex;flex-direction:column;gap:14px;
+}
+.truck-list-header{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;
+}
+.truck-list-header h3{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;}
+.truck-filter-row{display:flex;gap:8px;flex-wrap:wrap;}
+.tf-btn{
+  padding:6px 14px;border-radius:30px;border:1.5px solid var(--border);
+  background:var(--card-bg);color:var(--muted);font-family:'Nunito',sans-serif;
+  font-size:.75rem;font-weight:800;cursor:pointer;transition:all .2s;
+}
+.tf-btn:hover{color:var(--text);}
+.tf-btn.active{border-color:var(--orange);color:var(--orange);background:rgba(251,146,60,.08);}
+
+/* truck card */
+.truck-card{
+  background:var(--card-bg);border:1.5px solid var(--border);border-radius:18px;
+  padding:16px 18px;cursor:pointer;
+  transition:transform .25s cubic-bezier(.34,1.4,.64,1),box-shadow .25s,border-color .25s;
+  animation:cin .4s cubic-bezier(.34,1.3,.64,1) both;
+}
+.truck-card:hover{transform:translateY(-4px);box-shadow:0 12px 35px rgba(0,0,0,.45);}
+.truck-card.selected{border-color:var(--orange);background:rgba(251,146,60,.04);}
+.truck-card.st-enroute{border-color:rgba(79,195,247,.4);}
+.truck-card.st-collecting{border-color:rgba(46,204,113,.4);}
+.truck-card.st-idle{border-color:rgba(107,138,170,.3);}
+.truck-card.st-done{border-color:rgba(167,139,250,.4);}
+
+.tc-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.tc-truck-icon{
+  font-size:2rem;width:52px;height:52px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.tc-truck-icon.st-enroute{background:rgba(79,195,247,.12);border:1px solid rgba(79,195,247,.2);}
+.tc-truck-icon.st-collecting{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.2);}
+.tc-truck-icon.st-idle{background:rgba(107,138,170,.1);border:1px solid rgba(107,138,170,.15);}
+.tc-truck-icon.st-done{background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.2);}
+.tc-info{flex:1;min-width:0;}
+.tc-id{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;}
+.tc-driver{font-size:.76rem;color:var(--muted);font-weight:700;margin-top:2px;}
+.tc-status-badge{
+  padding:5px 12px;border-radius:30px;font-size:.72rem;font-weight:800;
+  display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.st-enroute   .tc-status-badge,.badge-enroute  {background:rgba(79,195,247,.14);color:var(--blue);border:1px solid rgba(79,195,247,.25);}
+.st-collecting .tc-status-badge,.badge-collecting{background:rgba(46,204,113,.14);color:var(--green);border:1px solid rgba(46,204,113,.25);}
+.st-idle       .tc-status-badge,.badge-idle     {background:rgba(107,138,170,.12);color:var(--muted);border:1px solid rgba(107,138,170,.2);}
+.st-done       .tc-status-badge,.badge-done     {background:rgba(167,139,250,.14);color:var(--purple);border:1px solid rgba(167,139,250,.25);}
+
+.tc-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+.tc-stat{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;
+}
+.tc-stat-label{font-size:.62rem;color:var(--muted);font-weight:700;letter-spacing:.3px;text-transform:uppercase;}
+.tc-stat-value{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;margin-top:2px;}
+
+.load-bar-track{height:7px;background:rgba(255,255,255,.06);border-radius:6px;overflow:hidden;margin-top:6px;}
+.load-bar-fill{height:100%;border-radius:6px;width:0%;transition:width 1.2s cubic-bezier(.4,0,.2,1) .3s;}
+
+.tc-bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.tc-contact{
+  display:flex;align-items:center;gap:6px;
+  font-size:.75rem;font-weight:800;color:var(--muted);
+}
+.tc-call-btn{
+  display:flex;align-items:center;gap:5px;
+  background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.25);
+  border-radius:8px;padding:5px 12px;font-size:.72rem;font-weight:800;color:var(--green);
+  cursor:pointer;text-decoration:none;transition:all .2s;
+}
+.tc-call-btn:hover{background:rgba(46,204,113,.2);transform:translateY(-1px);}
+.tc-bins-serving{
+  font-size:.68rem;color:var(--muted);font-weight:700;
+  display:flex;align-items:center;gap:5px;flex-wrap:wrap;
+}
+.tc-bin-tag{
+  background:rgba(79,195,247,.08);border:1px solid rgba(79,195,247,.15);
+  border-radius:6px;padding:2px 7px;font-size:.65rem;font-weight:800;color:var(--blue);
+}
+
+/* Right: truck map panel */
+.truck-map-panel{
+  display:flex;flex-direction:column;
+  background:var(--surface);
+}
+.truck-map-header{
+  padding:18px 22px 14px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+}
+.truck-map-header h3{font-family:'Space Grotesk',sans-serif;font-size:.95rem;font-weight:700;
+  display:flex;align-items:center;gap:8px;}
+.truck-map-placeholder{
+  flex:1;position:relative;min-height:400px;
+}
+.truck-map-placeholder iframe{width:100%;height:100%;border:none;display:block;
+  filter:saturate(.85) brightness(.84);}
+.truck-map-overlay{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:var(--card-bg);pointer-events:none;transition:opacity .4s;
+}
+.truck-map-overlay .big-icon{font-size:3.5rem;animation:gpsbounce .9s ease-in-out infinite;}
+.truck-map-overlay p{font-size:.85rem;font-weight:700;color:var(--muted);}
+
+/* Selected truck detail strip */
+.truck-detail-strip{
+  border-top:1px solid var(--border);padding:16px 22px;
+  display:flex;gap:16px;flex-wrap:wrap;align-items:center;
+  background:rgba(10,18,28,.6);
+}
+.tds-item{display:flex;flex-direction:column;gap:2px;min-width:90px;}
+.tds-label{font-size:.62rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.3px;}
+.tds-value{font-size:.88rem;font-weight:800;}
+
+/* ══════════════════════════════════════════
+   🤖 AI STYLES
+══════════════════════════════════════════ */
+
+/* Card badges */
+.ai-card-row{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;justify-content:center;
+}
+.ai-priority-badge{
+  display:flex;align-items:center;gap:4px;
+  padding:4px 10px;border-radius:20px;border:1px solid;
+  font-size:.68rem;font-weight:900;letter-spacing:.3px;
+}
+.priority-high  {background:rgba(231,76,60,.14); border-color:rgba(231,76,60,.35); color:var(--red);}
+.priority-medium{background:rgba(244,197,66,.12); border-color:rgba(244,197,66,.3);  color:var(--yellow);}
+.priority-low   {background:rgba(46,204,113,.11); border-color:rgba(46,204,113,.28); color:var(--green);}
+
+.ai-predict-badge{
+  display:flex;align-items:center;gap:4px;
+  padding:4px 10px;border-radius:20px;
+  background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.25);
+  font-size:.66rem;font-weight:800;color:var(--purple);
+}
+
+/* Modal AI panel */
+.ai-panel{
+  background:linear-gradient(135deg,rgba(15,25,40,.9),rgba(20,30,48,.8));
+  border:1.5px solid rgba(79,195,247,.18);
+  border-radius:18px;overflow:hidden;
+}
+.ai-panel-header{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 18px;
+  background:rgba(79,195,247,.06);
+  border-bottom:1px solid rgba(79,195,247,.12);
+  font-family:'Space Grotesk',sans-serif;font-size:.85rem;font-weight:700;
+  color:var(--blue);letter-spacing:.3px;
+}
+.ai-panel-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+  gap:1px;background:rgba(255,255,255,.04);
+}
+.ai-metric{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:16px 16px;background:var(--surface);
+  transition:background .2s;
+}
+.ai-metric:hover{background:rgba(79,195,247,.04);}
+.ai-metric-icon{
+  width:40px;height:40px;border-radius:11px;border:1px solid;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;flex-shrink:0;
+}
+.ai-metric-body{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;}
+.ai-metric-label{font-size:.65rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
+.ai-metric-value{font-size:.95rem;font-weight:900;font-family:'Space Grotesk',sans-serif;line-height:1.2;}
+.ai-metric-sub{font-size:.67rem;color:var(--muted);font-weight:700;line-height:1.3;}
+.ai-metric-sub.ok     {color:var(--green);}
+.ai-metric-sub.warn   {color:var(--yellow);}
+.ai-metric-sub.danger {color:var(--red);}
+
+/* AI priority score bar */
+.ai-score-bar{
+  height:5px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;margin-top:6px;
+}
+.ai-score-fill{
+  height:100%;width:0%;border-radius:4px;
+  transition:width 1.2s cubic-bezier(.4,0,.2,1) .2s;
+}
+
+/* User profile pill */
+.user-pill{
+  display:flex;align-items:center;gap:10px;
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:50px;padding:6px 6px 6px 14px;
+  animation:cardin .4s both;
+}
+.user-avatar{
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,var(--blue),#1565c0);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.72rem;font-weight:900;color:#fff;flex-shrink:0;
+}
+.user-info{display:flex;flex-direction:column;gap:1px;}
+.user-name{font-size:.78rem;font-weight:800;color:var(--text);line-height:1;}
+.user-role{font-size:.62rem;color:var(--muted);font-weight:600;}
+.logout-btn{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.2);
+  color:var(--red);font-size:1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.logout-btn:hover{background:rgba(231,76,60,.22);transform:scale(1.08);}
+
+/* ── Language Toggle ── */
+.lang-toggle{
+  display:flex;align-items:center;gap:0;
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:30px;padding:3px;overflow:hidden;
+}
+.lang-btn{
+  padding:5px 12px;border-radius:24px;border:none;background:none;
+  font-family:'Nunito',sans-serif;font-size:.75rem;font-weight:800;
+  color:var(--muted);cursor:pointer;transition:all .2s;
+}
+.lang-btn.active{
+  background:linear-gradient(135deg,var(--blue),#1565c0);
+  color:#fff;box-shadow:0 2px 8px rgba(26,110,245,.35);
+}
+
+/* ── Auto-refresh indicator ── */
+.refresh-ring-wrap{
+  display:flex;align-items:center;gap:8px;
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:30px;padding:6px 14px;
+  font-size:.72rem;font-weight:800;color:var(--muted);
+}
+.refresh-ring{
+  width:18px;height:18px;position:relative;flex-shrink:0;
+}
+.refresh-ring svg{transform:rotate(-90deg);}
+.rr-bg{fill:none;stroke:rgba(255,255,255,.1);stroke-width:3;}
+.rr-fill{
+  fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;
+  stroke-dasharray:50.27;stroke-dashoffset:50.27;
+  transition:stroke-dashoffset 1s linear;
+}
+
+/* ══════════════════════════════════════════
+   ANALYTICS TAB — D3.js powered
+══════════════════════════════════════════ */
+#analytics-view{display:none;flex-direction:column;}
+#analytics-view.active{display:flex;}
+
+.an-controls{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  padding:14px 28px;background:rgba(8,15,24,.55);border-bottom:1px solid var(--border);
+}
+.an-controls-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.an-ctrl-label{font-size:.78rem;font-weight:800;color:var(--muted);}
+.an-range-btns{display:flex;gap:6px;}
+.an-range-btn{
+  padding:7px 16px;border-radius:30px;border:1.5px solid var(--border);
+  background:var(--card-bg);color:var(--muted);font-family:'Nunito',sans-serif;
+  font-size:.78rem;font-weight:800;cursor:pointer;transition:all .2s;
+}
+.an-range-btn:hover{color:var(--text);}
+.an-range-btn.active{border-color:var(--purple);color:var(--purple);background:rgba(167,139,250,.08);}
+.an-export-btn{
+  display:flex;align-items:center;gap:7px;padding:8px 18px;border-radius:10px;
+  background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.25);
+  color:var(--green);font-family:'Nunito',sans-serif;font-size:.8rem;font-weight:800;
+  cursor:pointer;transition:all .2s;
+}
+.an-export-btn:hover{background:rgba(46,204,113,.2);transform:translateY(-1px);}
+
+.analytics-body{padding:22px 28px 48px;display:flex;flex-direction:column;gap:18px;}
+.an-kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;}
+.an-kpi{background:var(--card-bg);border:1px solid var(--border);border-radius:18px;
+  padding:16px 18px;display:flex;flex-direction:column;gap:5px;transition:transform .2s;}
+.an-kpi:hover{transform:translateY(-3px);}
+.an-kpi-icon{font-size:1.5rem;}
+.an-kpi-val{font-family:'Space Grotesk',sans-serif;font-size:1.7rem;font-weight:700;line-height:1;}
+.an-kpi-label{font-size:.7rem;color:var(--muted);font-weight:700;letter-spacing:.3px;}
+.an-kpi-trend{font-size:.68rem;font-weight:800;display:flex;align-items:center;gap:4px;}
+.trend-up{color:var(--green);}.trend-dn{color:var(--red);}
+
+.an-charts-row{display:flex;gap:18px;flex-wrap:wrap;}
+.an-chart-card{background:var(--card-bg);border:1px solid var(--border);border-radius:18px;
+  padding:18px 20px;flex:1;min-width:260px;}
+.an-full{flex:1 1 100%;}
+.an-chart-title{font-size:.82rem;font-weight:800;color:var(--text);
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.an-chart-sub{font-size:.68rem;color:var(--muted);font-weight:600;margin-left:auto;}
+.an-chart-filter{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;}
+.an-cf-btn{padding:3px 10px;border-radius:20px;border:1px solid var(--border);
+  background:none;color:var(--muted);font-size:.68rem;font-weight:800;
+  cursor:pointer;transition:all .2s;font-family:'Nunito',sans-serif;}
+.an-cf-btn.active{border-color:var(--blue);color:var(--blue);background:rgba(79,195,247,.1);}
+.an-line-legend{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto;}
+.an-ll-item{display:flex;align-items:center;gap:5px;font-size:.68rem;font-weight:700;color:var(--muted);}
+.an-ll-dot{width:8px;height:8px;border-radius:50%;}
+
+.d3-axis text{fill:var(--muted);font-size:11px;font-family:'Nunito',sans-serif;}
+.d3-axis path,.d3-axis line{stroke:var(--border);}
+.d3-grid line{stroke:var(--border);stroke-dasharray:3,3;opacity:.5;}
+.d3-tooltip{
+  position:fixed;pointer-events:none;
+  background:rgba(11,21,32,.96);border:1px solid var(--border);
+  border-radius:10px;padding:9px 13px;
+  font-family:'Nunito',sans-serif;font-size:.78rem;font-weight:700;
+  color:var(--text);z-index:9000;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);
+}
+
+.an-driver-table{width:100%;border-collapse:collapse;}
+.an-driver-table th{font-size:.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.4px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);}
+.an-driver-table td{padding:10px 12px;font-size:.8rem;font-weight:700;border-bottom:1px solid rgba(255,255,255,.04);}
+.an-driver-table tr.selected td{background:rgba(79,195,247,.06);}
+.an-driver-table tr:hover td{background:rgba(255,255,255,.02);cursor:pointer;}
+.perf-bar-wrap{display:flex;align-items:center;gap:8px;}
+.perf-bar-track{flex:1;height:6px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;}
+.perf-bar-fill{height:100%;border-radius:4px;}
+.rank-badge{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:900;}
+
+/* ══════════════════════════════════════════
+   ROUTE OPTIMIZATION PANEL — v2
+══════════════════════════════════════════ */
+.route-panel{border-top:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;}
+.route-panel-header{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  padding:16px 24px;border-bottom:1px solid var(--border);background:rgba(10,18,28,.6);
+}
+.route-panel-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;}
+.route-algo-badge{font-size:.66rem;font-weight:700;color:var(--purple);
+  background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.25);
+  border-radius:20px;padding:3px 10px;font-family:'Nunito',sans-serif;}
+.route-panel-actions{display:flex;align-items:center;gap:10px;}
+.route-run-btn{
+  display:flex;align-items:center;gap:7px;padding:10px 22px;border-radius:10px;
+  background:linear-gradient(135deg,var(--purple),#7c3aed);border:none;color:#fff;
+  font-family:'Nunito',sans-serif;font-size:.84rem;font-weight:800;cursor:pointer;
+  transition:all .2s;box-shadow:0 4px 18px rgba(167,139,250,.35);
+}
+.route-run-btn:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(167,139,250,.45);}
+.route-run-btn:active{transform:scale(.97);}
+.route-run-btn.loading{opacity:.7;cursor:not-allowed;}
+
+/* Fleet KPI row */
+.fleet-kpi-row{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:0;
+  border-bottom:1px solid var(--border);background:rgba(10,18,28,.5);
+}
+.fk-item{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:14px 10px;border-right:1px solid var(--border);
+  transition:background .2s;
+}
+.fk-item:last-child{border-right:none;}
+.fk-item:hover{background:rgba(255,255,255,.02);}
+.fk-icon{font-size:1.2rem;}
+.fk-val{font-family:'Space Grotesk',sans-serif;font-size:1.15rem;font-weight:700;color:var(--purple);}
+.fk-lbl{font-size:.6rem;color:var(--muted);font-weight:700;text-align:center;letter-spacing:.3px;}
+
+/* Body split */
+.route-body{display:grid;grid-template-columns:360px 1fr;min-height:420px;}
+.route-left{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.route-stops-title{
+  padding:12px 16px 8px;font-size:.75rem;font-weight:800;color:var(--muted);
+  letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:7px;
+}
+
+/* Per-truck route card list */
+.route-cards-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;}
+.route-empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;height:100%;color:var(--muted);font-size:.8rem;font-weight:700;
+  text-align:center;padding:20px;
+}
+
+/* Per-truck summary card */
+.rtruck-card{
+  background:var(--card-bg);border:1.5px solid var(--border);border-radius:14px;
+  padding:13px 15px;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s;
+  animation:cin .4s cubic-bezier(.34,1.3,.64,1) both;
+}
+.rtruck-card:hover{box-shadow:0 6px 20px rgba(0,0,0,.35);}
+.rtruck-card.selected{border-color:var(--purple);background:rgba(167,139,250,.04);}
+.rtruck-card.no-bins{border-color:var(--border);opacity:.6;}
+
+.rtc-top{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.rtc-avatar{
+  width:36px;height:36px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;
+}
+.rtc-info{flex:1;min-width:0;}
+.rtc-id{font-family:'Space Grotesk',sans-serif;font-size:.9rem;font-weight:700;}
+.rtc-driver{font-size:.72rem;color:var(--muted);font-weight:700;}
+.rtc-badge{font-size:.65rem;font-weight:800;padding:3px 9px;border-radius:20px;white-space:nowrap;}
+
+.rtc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;}
+.rtc-stat{background:var(--surface);border-radius:8px;padding:6px 8px;text-align:center;}
+.rtc-stat-val{font-size:.88rem;font-weight:900;font-family:'Space Grotesk',sans-serif;}
+.rtc-stat-lbl{font-size:.58rem;color:var(--muted);font-weight:700;margin-top:1px;}
+
+/* Progress bar */
+.rtc-progress-label{display:flex;justify-content:space-between;margin-bottom:4px;}
+.rtc-progress-label span{font-size:.68rem;font-weight:700;color:var(--muted);}
+.rtc-progress-track{height:6px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;}
+.rtc-progress-fill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.4,0,.2,1) .3s;}
+
+/* Stop mini-list inside card */
+.rtc-stops{display:flex;flex-direction:column;gap:3px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+.rtc-stop-item{display:flex;align-items:center;gap:7px;font-size:.7rem;font-weight:700;color:var(--muted);}
+.rtc-stop-num{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:900;flex-shrink:0;}
+
+/* Right panel */
+.route-right-panel{display:flex;flex-direction:column;}
+.route-map-header-bar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  padding:12px 18px;border-bottom:1px solid var(--border);background:rgba(10,18,28,.4);
+  font-size:.8rem;font-weight:800;color:var(--muted);
+}
+.route-view-btns{display:flex;gap:6px;}
+.rvb{
+  padding:5px 14px;border-radius:20px;border:1.5px solid var(--border);
+  background:var(--card-bg);color:var(--muted);font-family:'Nunito',sans-serif;
+  font-size:.72rem;font-weight:800;cursor:pointer;transition:all .2s;
+}
+.rvb:hover{color:var(--text);}
+.rvb.active{border-color:var(--purple);color:var(--purple);background:rgba(167,139,250,.08);}
+
+/* Comparison strip */
+.route-comparison{
+  border-top:1px solid var(--border);padding:16px 20px;
+  background:rgba(10,18,28,.4);
+}
+.rc-title{
+  font-size:.78rem;font-weight:800;color:var(--purple);
+  margin-bottom:12px;display:flex;align-items:center;gap:7px;
+}
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;}
+.rc-card{background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
+.rc-card-title{font-size:.75rem;font-weight:800;color:var(--muted);margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;}
+.rc-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.04);}
+.rc-row:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+.rc-label{font-size:.72rem;color:var(--muted);font-weight:700;}
+.rc-vals{display:flex;align-items:center;gap:8px;}
+.rc-opt{font-size:.82rem;font-weight:900;color:var(--green);}
+.rc-unopt{font-size:.78rem;font-weight:700;color:var(--red);text-decoration:line-through;opacity:.7;}
+.rc-saving{font-size:.68rem;font-weight:800;color:var(--green);
+  background:rgba(46,204,113,.1);border-radius:20px;padding:1px 7px;}
+
+/* ══════════════════════════════════════════
+   ERROR HANDLING OVERLAY
+══════════════════════════════════════════ */
+#error-overlay{
+  position:fixed;inset:0;z-index:9999;
+  background:var(--bg);
+  display:none;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:0;padding:40px 20px;
+}
+#error-overlay.show{display:flex;}
+.err-icon{font-size:4rem;margin-bottom:16px;}
+.err-title{
+  font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:700;
+  color:var(--red);margin-bottom:8px;text-align:center;
+}
+.err-message{
+  font-size:.9rem;color:var(--muted);max-width:480px;text-align:center;
+  line-height:1.6;margin-bottom:24px;
+}
+.err-details{
+  background:var(--card-bg);border:1px solid var(--border);border-radius:12px;
+  padding:14px 18px;max-width:480px;width:100%;
+  font-family:monospace;font-size:.76rem;color:var(--muted);
+  margin-bottom:24px;word-break:break-all;line-height:1.6;
+  max-height:110px;overflow-y:auto;
+}
+.err-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+.err-btn{
+  padding:11px 24px;border-radius:12px;border:none;
+  font-family:'Nunito',sans-serif;font-size:.88rem;font-weight:800;
+  cursor:pointer;transition:all .2s;
+}
+.err-btn-primary{
+  background:linear-gradient(135deg,var(--blue),#1358d0);color:#fff;
+  box-shadow:0 4px 18px rgba(26,110,245,.35);
+}
+.err-btn-primary:hover{transform:translateY(-2px);}
+.err-btn-secondary{
+  background:var(--card-bg);color:var(--muted);border:1.5px solid var(--border);
+}
+.err-btn-secondary:hover{color:var(--text);}
+#toast.error{background:rgba(231,76,60,.15);border-color:rgba(231,76,60,.4);color:var(--red);}
+#toast.warn{background:rgba(244,197,66,.12);border-color:rgba(244,197,66,.3);color:var(--yellow);}
+
+@media(max-width:700px){
+  :root{--card-w:145px;}
+  header,.controls,.grid-wrapper{padding-left:14px;padding-right:14px;}
+  .kpi-bar{grid-template-columns:repeat(3,1fr);}
+  .kpi-item{padding:10px 14px;border-right:none;border-bottom:1px solid var(--border);}
+  .kpi-item:nth-child(3n){border-right:none;}
+  .bins-grid{gap:12px;}
+  .bin-card{padding:14px 11px 12px;}
+  .bin-graphic{width:84px;height:102px;}
+  .bin-lid{width:72px;}
+  .bin-body{width:68px;height:84px;}
+  .modal-body{padding:13px;}
+  .fill-gauge-section{flex-direction:column;text-align:center;}
+  .sensor-grid{grid-template-columns:repeat(2,1fr);}
+  .gps-card{grid-column:span 2;}
+  .modal-header{padding:14px 15px;}
+  .live-clock{display:none;}
+  .sort-label,.sort-select{display:none;}
+  .trucks-layout{grid-template-columns:1fr;}
+  .truck-map-panel{min-height:360px;}
+  .truck-list-panel{padding:14px;}
+  .tab-nav{padding:0 14px;}
+  .tab-btn{padding:12px 14px;font-size:.8rem;}
+  .route-body{grid-template-columns:1fr;}
+  .route-map-wrap{min-height:260px;}
+  .route-kpis{grid-template-columns:repeat(2,1fr);}
+  .rae-steps{grid-template-columns:1fr 1fr;}
+  .route-panel-header{flex-direction:column;align-items:flex-start;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════ PAGE LOADER ══════════ -->
+<div id="page-loader">
+  <div class="loader-icon">🏙️</div>
+  <div class="loader-bar-wrap"><div class="loader-bar-fill" id="loader-bar"></div></div>
+  <div class="loader-text" id="loader-text">Connecting to sensors…</div>
+</div>
+
+<!-- ══════════ ERROR OVERLAY ══════════ -->
+<div id="error-overlay">
+  <div class="err-icon" id="errIcon">⚠️</div>
+  <div class="err-title" id="errTitle">Something went wrong</div>
+  <div class="err-message" id="errMessage">The dashboard encountered an unexpected error.</div>
+  <div class="err-details" id="errDetails" style="display:none"></div>
+  <div class="err-actions">
+    <button class="err-btn err-btn-primary" onclick="location.reload()">🔄 Reload Dashboard</button>
+    <button class="err-btn err-btn-secondary" onclick="dismissError()">Dismiss</button>
+  </div>
+</div>
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏙️</div>
+    <div class="logo-text">
+      <h1>SmartBin City</h1>
+      <span>IoT Sanitation Operations Dashboard</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-pulse"></div>LIVE</div>
+    <!-- Auto-refresh countdown ring -->
+    <div class="refresh-ring-wrap" id="refreshRingWrap" title="Auto-refresh every 30s">
+      <div class="refresh-ring">
+        <svg width="18" height="18" viewBox="0 0 18 18">
+          <circle class="rr-bg" cx="9" cy="9" r="8"/>
+          <circle class="rr-fill" id="rrFill" cx="9" cy="9" r="8"/>
+        </svg>
+      </div>
+      <span id="refreshCountdown" data-en="30s refresh" data-ta="30 விநாடி">30s refresh</span>
+    </div>
+    <!-- Language toggle -->
+    <div class="lang-toggle">
+      <button class="lang-btn active" id="lang-en" onclick="setLang('en')">EN</button>
+      <button class="lang-btn"        id="lang-ta" onclick="setLang('ta')">தமிழ்</button>
+    </div>
+    <div class="live-clock">
+      <div class="clock-time" id="clock-time">--:--:--</div>
+      <div class="clock-date" id="clock-date">Loading...</div>
+    </div>
+    <!-- User profile pill -->
+    <div class="user-pill" id="userPill" style="display:none">
+      <div class="user-avatar" id="userAvatar">RK</div>
+      <div class="user-info">
+        <div class="user-name" id="userName">Supervisor</div>
+        <div class="user-role" id="userRole">Supervisor</div>
+      </div>
+      <button class="logout-btn" onclick="handleLogout()" title="Sign out">⏻</button>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════ KPI BAR ══════════ -->
+<div class="kpi-bar" id="kpiBar">
+  <div class="kpi-filter-notice" id="kpiFilterNotice">
+    <div class="kfn-label">🔍 <span id="kfn-text">Showing filtered results</span></div>
+    <div class="kfn-reset" onclick="filterBins('all',null);document.querySelectorAll('.ctrl-btn').forEach(b=>b.classList.remove('active'));document.getElementById('btn-all').classList.add('active')">✕ Clear filter · Show all</div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-icon blue">🗑️</div>
+    <div class="kpi-data"><div class="kpi-num blue" id="kpi-total">8</div><div class="kpi-label" id="kpi-total-label">Total Bins</div></div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-icon green">🟢</div>
+    <div class="kpi-data"><div class="kpi-num green" id="kpi-empty">0</div><div class="kpi-label">Empty / OK</div></div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-icon yellow">🟡</div>
+    <div class="kpi-data"><div class="kpi-num yellow" id="kpi-medium">0</div><div class="kpi-label">Filling Up</div></div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-icon red">🔴</div>
+    <div class="kpi-data"><div class="kpi-num red" id="kpi-full">0</div><div class="kpi-label">Need Pickup</div></div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-icon blue">📊</div>
+    <div class="kpi-data"><div class="kpi-num blue" id="kpi-avg">0%</div><div class="kpi-label">Avg Fill Level</div></div>
+  </div>
+  <div class="kpi-item">
+    <div class="kpi-icon orange">🔋</div>
+    <div class="kpi-data"><div class="kpi-num orange" id="kpi-bat">0</div><div class="kpi-label">Low Battery</div></div>
+  </div>
+</div>
+
+<!-- ══════════ TAB NAV ══════════ -->
+<nav class="tab-nav">
+  <button class="tab-btn active" id="tab-bins" onclick="switchTab('bins')">
+    🗑️ <span data-en="Dustbins" data-ta="குப்பைத் தொட்டிகள்">Dustbins</span> <span class="tab-badge" id="tb-bins">8</span>
+  </button>
+  <button class="tab-btn truck-tab" id="tab-trucks" onclick="switchTab('trucks')">
+    🚛 <span data-en="Trucks" data-ta="வண்டிகள்">Trucks</span> <span class="tab-badge" id="tb-trucks">4</span>
+  </button>
+  <button class="tab-btn route-tab" id="tab-routes" onclick="switchTab('routes')">
+    🧭 <span data-en="Routes" data-ta="பாதைகள்">Routes</span>
+  </button>
+  <button class="tab-btn analytics-tab" id="tab-analytics" onclick="switchTab('analytics')">
+    📊 <span data-en="Analytics" data-ta="பகுப்பாய்வு">Analytics</span>
+  </button>
+</nav>
+
+<!-- ══════════ BINS VIEW ══════════ -->
+<div id="bins-view">
+<!-- ══════════ CONTROLS ══════════ -->
+<div class="controls">
+  <button class="ctrl-btn btn-all active" id="btn-all"    onclick="filterBins('all',event)">🗂️ All <span class="cbadge" id="cb-all">8</span></button>
+  <button class="ctrl-btn btn-empty"      id="btn-empty"  onclick="filterBins('low',event)">🟢 Empty <span class="cbadge" id="cb-low">0</span></button>
+  <button class="ctrl-btn btn-medium"     id="btn-medium" onclick="filterBins('medium',event)">🟡 Half <span class="cbadge" id="cb-med">0</span></button>
+  <button class="ctrl-btn btn-full"       id="btn-full"   onclick="filterBins('full',event)">🔴 Full <span class="cbadge" id="cb-full">0</span></button>
+  <span class="sort-label">Sort:</span>
+  <select class="sort-select" id="sortSelect" onchange="renderBins(currentData)">
+    <option value="default">Default</option>
+    <option value="level-desc">Fill ↑ High→Low</option>
+    <option value="level-asc">Fill ↓ Low→High</option>
+    <option value="battery">Battery ↓ Low</option>
+  </select>
+  <button class="ctrl-btn btn-refresh" onclick="refreshData()"><span class="ri">🔄</span> Refresh</button>
+</div>
+
+<!-- ══════════ GRID ══════════ -->
+<div class="grid-wrapper">
+  <div class="bins-grid" id="binsGrid"></div>
+  <div class="empty-state" id="emptyState"><span>🔍</span>No bins match this filter</div>
+</div>
+</div><!-- /bins-view -->
+
+<!-- ══════════ TRUCKS VIEW ══════════ -->
+<div id="trucks-view">
+
+  <!-- Truck KPI -->
+  <div class="truck-kpi-bar" id="truckKpiBar">
+    <div class="kpi-item"><div class="kpi-icon orange">🚛</div>
+      <div class="kpi-data"><div class="kpi-num orange" id="tkpi-total">4</div><div class="kpi-label">Total Trucks</div></div></div>
+    <div class="kpi-item"><div class="kpi-icon blue">🔄</div>
+      <div class="kpi-data"><div class="kpi-num blue" id="tkpi-enroute">0</div><div class="kpi-label">En Route</div></div></div>
+    <div class="kpi-item"><div class="kpi-icon green">✅</div>
+      <div class="kpi-data"><div class="kpi-num green" id="tkpi-collecting">0</div><div class="kpi-label">Collecting</div></div></div>
+    <div class="kpi-item"><div class="kpi-icon purple">🏁</div>
+      <div class="kpi-data"><div class="kpi-num" style="color:var(--purple)" id="tkpi-done">0</div><div class="kpi-label">Done Today</div></div></div>
+    <div class="kpi-item"><div class="kpi-icon yellow">📦</div>
+      <div class="kpi-data"><div class="kpi-num yellow" id="tkpi-load">0%</div><div class="kpi-label">Avg Load</div></div></div>
+  </div>
+
+  <!-- Split layout -->
+  <div class="trucks-layout">
+
+    <!-- Left: truck cards -->
+    <div class="truck-list-panel">
+      <div class="truck-list-header">
+        <h3>🚛 Fleet Overview</h3>
+      </div>
+      <div class="truck-filter-row" id="truckFilterRow">
+        <button class="tf-btn active" onclick="filterTrucks('all',this)">All</button>
+        <button class="tf-btn" onclick="filterTrucks('enroute',this)">🔄 En Route</button>
+        <button class="tf-btn" onclick="filterTrucks('collecting',this)">✅ Collecting</button>
+        <button class="tf-btn" onclick="filterTrucks('idle',this)">💤 Idle</button>
+        <button class="tf-btn" onclick="filterTrucks('done',this)">🏁 Done</button>
+      </div>
+      <div id="truckCards"></div>
+    </div>
+
+    <!-- Right: map + detail -->
+    <div class="truck-map-panel">
+      <div class="truck-map-header">
+        <h3>📍 <span id="truck-map-title">Select a truck to view location</span></h3>
+        <div class="tc-status-badge badge-idle" id="truck-map-status" style="display:none"></div>
+      </div>
+      <div class="truck-map-placeholder">
+        <div class="truck-map-overlay" id="truck-map-overlay">
+          <div class="big-icon">🚛</div>
+          <p>Click any truck card to see its live location</p>
+        </div>
+        <iframe id="truck-map-iframe" src="" style="display:none;width:100%;height:100%;border:none;filter:saturate(.85) brightness(.84);"></iframe>
+      </div>
+      <div class="truck-detail-strip" id="truck-detail-strip" style="display:none">
+        <div class="tds-item"><div class="tds-label">Driver</div><div class="tds-value" id="tds-driver">—</div></div>
+        <div class="tds-item"><div class="tds-label">Contact</div><div class="tds-value" id="tds-contact" style="color:var(--green)">—</div></div>
+        <div class="tds-item"><div class="tds-label">Load</div><div class="tds-value" id="tds-load">—</div></div>
+        <div class="tds-item"><div class="tds-label">Bins Served</div><div class="tds-value" id="tds-bins">—</div></div>
+        <div class="tds-item"><div class="tds-label">Started</div><div class="tds-value" id="tds-started">—</div></div>
+        <div class="tds-item" style="margin-left:auto">
+          <a id="tds-map-link" href="#" target="_blank" class="gps-open-btn" style="margin-left:0">🗺️ Full Map</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ ROUTE OPTIMIZATION PANEL ══ -->
+  <div class="route-panel">
+
+    <!-- Header -->
+    <div class="route-panel-header">
+      <div class="route-panel-title">
+        🧭 <span data-en="AI Route Optimization" data-ta="AI பாதை மேம்படுத்தல்">AI Route Optimization</span>
+        <span class="route-algo-badge">Weighted Nearest Neighbour · Haversine GPS · 60% Threshold</span>
+      </div>
+      <div class="route-panel-actions">
+        <button class="route-run-btn" id="optimizeAllBtn" onclick="runAllFleetRoutes()">
+          ⚡ <span data-en="Optimize All Trucks" data-ta="அனைத்து வண்டிகளும்">Optimize All Trucks</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Fleet Overview KPIs -->
+    <div class="fleet-kpi-row" id="fleetKpiRow">
+      <div class="fk-item"><div class="fk-icon">🗑️</div><div class="fk-val" id="fk-needy">—</div><div class="fk-lbl">Bins Need Pickup</div></div>
+      <div class="fk-item"><div class="fk-icon">🚛</div><div class="fk-val" id="fk-active">—</div><div class="fk-lbl">Active Trucks</div></div>
+      <div class="fk-item"><div class="fk-icon">📏</div><div class="fk-val" id="fk-totaldist">—</div><div class="fk-lbl">Total Fleet Distance</div></div>
+      <div class="fk-item"><div class="fk-icon">⏱️</div><div class="fk-val" id="fk-totaltime">—</div><div class="fk-lbl">Total Est. Time</div></div>
+      <div class="fk-item"><div class="fk-icon">⚡</div><div class="fk-val" id="fk-saved">—</div><div class="fk-lbl">km Saved vs Unoptimized</div></div>
+    </div>
+
+    <!-- Main body: left route cards + right map -->
+    <div class="route-body">
+
+      <!-- Left: per-truck route summary cards -->
+      <div class="route-left">
+        <div class="route-stops-title">🚛 Per-Truck Route Summary</div>
+        <div class="route-cards-list" id="routeCardsList">
+          <div class="route-empty">
+            <div style="font-size:2.5rem">🧭</div>
+            <div>Click "Optimize All Trucks" to calculate smart routes</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: full fleet map + comparison -->
+      <div class="route-right-panel">
+
+        <!-- Map -->
+        <div class="route-map-header-bar">
+          <span id="routeMapLabel">🗺️ Click a truck card to focus its route</span>
+          <div class="route-view-btns">
+            <button class="rvb active" id="rvb-opt"   onclick="showRouteView('opt',this)">✅ Optimized</button>
+            <button class="rvb"        id="rvb-unopt" onclick="showRouteView('unopt',this)">📋 Unoptimized</button>
+          </div>
+        </div>
+        <div class="route-map-wrap" style="flex:1;min-height:320px;">
+          <div class="route-map-overlay" id="routeMapOverlay">
+            <div style="font-size:3rem">🗺️</div>
+            <div style="font-size:.82rem;font-weight:700;color:var(--muted);margin-top:8px">
+              Optimize routes to see fleet map
+            </div>
+          </div>
+          <iframe id="routeMapIframe" src="" style="display:none;width:100%;height:100%;border:none;filter:saturate(.85) brightness(.84);"></iframe>
+        </div>
+
+        <!-- Comparison strip -->
+        <div class="route-comparison" id="routeComparison" style="display:none">
+          <div class="rc-title">📊 Optimized vs Unoptimized Comparison</div>
+          <div class="rc-grid" id="rcGrid"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- /trucks-view -->
+
+<!-- ══════════ ROUTES VIEW ══════════ -->
+<div id="routes-view" style="display:none;flex-direction:column;">
+
+  <!-- Top bar -->
+  <div class="rv-topbar">
+    <div class="rv-topbar-left">
+      <div class="rv-title">🧭 <span data-en="AI Route Optimization" data-ta="AI பாதை மேம்படுத்தல்">AI Route Optimization</span></div>
+      <div class="rv-algo-badge">Weighted Nearest Neighbour · Haversine GPS · ≥60% bins only · Nearest truck assigned</div>
+    </div>
+    <button class="route-run-btn" id="optimizeAllBtn" onclick="runAllFleetRoutes()">
+      ⚡ <span data-en="Optimize All Trucks" data-ta="அனைத்து வண்டிகளும்">Optimize All Trucks</span>
+    </button>
+  </div>
+
+  <!-- Fleet KPI strip -->
+  <div class="rv-kpi-strip">
+    <div class="rv-kpi"><div class="rv-kpi-icon">🗑️</div><div class="rv-kpi-val" id="fk-needy">—</div><div class="rv-kpi-lbl">Bins Need Pickup</div></div>
+    <div class="rv-kpi"><div class="rv-kpi-icon">🚛</div><div class="rv-kpi-val" id="fk-active">—</div><div class="rv-kpi-lbl">Active Trucks</div></div>
+    <div class="rv-kpi"><div class="rv-kpi-icon">📏</div><div class="rv-kpi-val" id="fk-totaldist">—</div><div class="rv-kpi-lbl">Total Fleet Distance</div></div>
+    <div class="rv-kpi"><div class="rv-kpi-icon">⏱️</div><div class="rv-kpi-val" id="fk-totaltime">—</div><div class="rv-kpi-lbl">Est. Total Time</div></div>
+    <div class="rv-kpi"><div class="rv-kpi-icon">⚡</div><div class="rv-kpi-val" id="fk-saved">—</div><div class="rv-kpi-lbl">km Saved</div></div>
+  </div>
+
+  <!-- Main 3-column layout -->
+  <div class="rv-main">
+
+    <!-- Col 1: Truck selector cards (narrow) -->
+    <div class="rv-col-trucks">
+      <div class="rv-col-header">🚛 Fleet</div>
+      <div id="routeCardsList">
+        <div class="route-empty"><div style="font-size:2rem">🧭</div><div>Click Optimize</div></div>
+      </div>
+    </div>
+
+    <!-- Col 2: Big map with numbered markers -->
+    <div class="rv-col-map">
+      <div class="rv-map-header">
+        <span id="routeMapLabel">🗺️ Select a truck to view route</span>
+        <div class="rv-map-btns">
+          <button class="rvb active" id="rvb-opt"   onclick="showRouteView('opt',this)">✅ Optimized</button>
+          <button class="rvb"        id="rvb-unopt" onclick="showRouteView('unopt',this)">📋 Unoptimized</button>
+        </div>
+      </div>
+      <div class="rv-map-body">
+        <div class="route-map-overlay" id="routeMapOverlay">
+          <div style="font-size:3.5rem">🗺️</div>
+          <div style="font-size:.85rem;font-weight:700;color:var(--muted);margin-top:10px">Optimize routes to see fleet map</div>
+        </div>
+        <div id="routeLeafletMap" style="width:100%;height:100%;min-height:440px;"></div>
+      </div>
+      <!-- Numbered stop markers legend -->
+      <div class="rv-markers-bar" id="rvMarkersBar" style="display:none">
+        <span class="rv-markers-label">📍 Stop order:</span>
+        <div id="rvMarkersList"></div>
+      </div>
+    </div>
+
+    <!-- Col 3: Route summary table -->
+    <div class="rv-col-table">
+      <div class="rv-col-header">📋 Route Summary Table</div>
+      <div id="routeSummaryTable">
+        <div class="route-empty"><div style="font-size:2rem">📋</div><div>Click Optimize to see table</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  </div>
+
+</div><!-- /routes-view -->
+
+<!-- ══════════ ANALYTICS VIEW ══════════ -->
+<div id="analytics-view">
+
+  <!-- Analytics controls bar -->
+  <div class="an-controls">
+    <div class="an-controls-left">
+      <span class="an-ctrl-label" data-en="Date Range:" data-ta="தேதி வரம்பு:">Date Range:</span>
+      <div class="an-range-btns">
+        <button class="an-range-btn active" data-range="today"  onclick="setRange('today',this)"  data-en="Today"    data-ta="இன்று">Today</button>
+        <button class="an-range-btn"        data-range="week"   onclick="setRange('week',this)"   data-en="This Week" data-ta="இந்த வாரம்">This Week</button>
+        <button class="an-range-btn"        data-range="month"  onclick="setRange('month',this)"  data-en="This Month" data-ta="இந்த மாதம்">This Month</button>
+      </div>
+    </div>
+    <div class="an-controls-right">
+      <button class="an-export-btn" onclick="exportCSV()">📥 <span data-en="Export CSV" data-ta="CSV ஏற்றுமதி">Export CSV</span></button>
+    </div>
+  </div>
+
+  <div class="analytics-body">
+
+    <!-- KPI row (dynamic) -->
+    <div class="an-kpi-row" id="anKpiRow"></div>
+
+    <!-- Row 1: Area chart + Donut -->
+    <div class="an-charts-row">
+      <div class="an-chart-card" style="flex:2">
+        <div class="an-chart-title">
+          📈 <span id="areaChartTitle" data-en="Fill Level Trend" data-ta="நிரப்பல் அளவு போக்கு">Fill Level Trend</span>
+          <div class="an-chart-filter" id="binFilter"></div>
+        </div>
+        <div id="d3-area" style="width:100%;height:200px;"></div>
+      </div>
+      <div class="an-chart-card" style="flex:1">
+        <div class="an-chart-title">
+          🥧 <span data-en="Bin Status" data-ta="தொட்டி நிலை">Bin Status</span>
+        </div>
+        <div id="d3-donut" style="width:100%;height:200px;"></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Bar chart + Horizontal bar -->
+    <div class="an-charts-row">
+      <div class="an-chart-card">
+        <div class="an-chart-title">
+          📊 <span data-en="Collections Per Day" data-ta="நாள்தோறும் சேகரிப்பு">Collections Per Day</span>
+        </div>
+        <div id="d3-bar" style="width:100%;height:180px;"></div>
+      </div>
+      <div class="an-chart-card">
+        <div class="an-chart-title">
+          🌡️ <span data-en="Zone Waste Intensity" data-ta="மண்டல கழிவு தீவிரம்">Zone Waste Intensity</span>
+        </div>
+        <div id="d3-hbar" style="width:100%;height:180px;"></div>
+      </div>
+    </div>
+
+    <!-- Row 3: Line chart full width -->
+    <div class="an-chart-card an-full">
+      <div class="an-chart-title">
+        📉 <span data-en="Sensor Readings Over Time (Bin 3 — Central Market)" data-ta="நேரத்தில் சென்சார் அளவீடுகள்">Sensor Readings Over Time (Bin 3 — Central Market)</span>
+        <div class="an-line-legend" id="lineLegend"></div>
+      </div>
+      <div id="d3-line" style="width:100%;height:200px;"></div>
+    </div>
+
+    <!-- Driver table -->
+    <div class="an-chart-card an-full">
+      <div class="an-chart-title">
+        👷 <span data-en="Driver Performance Leaderboard" data-ta="ஓட்டுநர் செயல்திறன் தரவரிசை">Driver Performance Leaderboard</span>
+        <span class="an-chart-sub" data-en="Click row to highlight" data-ta="வரிசையை கிளிக் செய்யவும்">Click row to highlight</span>
+      </div>
+      <div style="overflow-x:auto"><table class="an-driver-table" id="driverTable"></table></div>
+    </div>
+
+  </div>
+</div><!-- /analytics-view -->
+
+<!-- ══════════ TOAST ══════════ -->
+<div id="toast">🚨 <span id="toastMsg"></span></div>
+
+<!-- ══════════ MODAL ══════════ -->
+<div id="modal-overlay" onclick="overlayClick(event)">
+  <div id="modal">
+    <div class="modal-header">
+      <div class="modal-bin-id">
+        <div class="modal-bin-icon" id="m-icon">🗑️</div>
+        <div class="modal-title-group">
+          <h2 id="m-title">Bin 1</h2>
+          <p id="m-location">Zone A · Just now</p>
+        </div>
+      </div>
+      <div class="mh-right">
+        <div class="modal-status-badge" id="m-badge"></div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-alerts" id="m-alerts"></div>
+      <!-- 🤖 AI INSIGHTS PANEL -->
+      <div class="ai-panel" id="m-ai-panel"></div>
+      <div class="fill-gauge-section">
+        <div class="gauge-circle">
+          <svg width="110" height="110" viewBox="0 0 110 110">
+            <circle class="gauge-bg" cx="55" cy="55" r="45"/>
+            <circle class="gauge-fill" id="m-gauge-arc" cx="55" cy="55" r="45"/>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-pct" id="m-gauge-pct">0%</span>
+            <span class="gauge-lbl">FILL LEVEL</span>
+          </div>
+        </div>
+        <div class="fill-meta">
+          <h3>🔊 Ultrasonic Fill Sensor</h3>
+          <p id="m-fill-desc">Measuring waste volume via ultrasonic distance sensor mounted on the lid.</p>
+          <div class="fill-bar-tall"><div class="fill-bar-inner" id="m-fill-bar"></div></div>
+        </div>
+      </div>
+      <div class="sensor-grid" id="m-sensor-grid"></div>
+      <div class="history-section">
+        <h4>📈 Fill History — Last 7 Days</h4>
+        <div class="history-bars" id="m-hist-bars"></div>
+        <div class="history-labels" id="m-hist-labels"></div>
+      </div>
+      <div class="cleaned-section">
+        <h4>🧹 Last Cleaned History</h4>
+        <div class="timeline" id="m-cleaned-timeline"></div>
+        <div class="next-pickup" id="m-next-pickup"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════ */
+const binData = [
+  { bin_id:"Bin 1", level:20,  previousLevel:8,   location:"Zone A · MG Road",        emoji:"♻️",  temp:28, humidity:55, gas:120, battery:87, latDec:13.0827, lngDec:80.2707, lat:"13.0827° N", lng:"80.2707° E",
+    cleanHistory:[
+      {date:"Today, 06:30 AM",     type:"cleaned", worker:"Ravi Kumar",  role:"Senior Cleaner",   weight:"12 kg", duration:"18 min"},
+      {date:"Yesterday, 07:10 AM", type:"cleaned", worker:"Priya S.",    role:"Sanitation Staff", weight:"18 kg", duration:"22 min"},
+      {date:"15 Mar, 06:45 AM",    type:"partial",  worker:"Arun M.",    role:"Junior Staff",     weight:"8 kg",  duration:"10 min"},
+      {date:"14 Mar, 07:00 AM",    type:"cleaned", worker:"Ravi Kumar",  role:"Senior Cleaner",   weight:"21 kg", duration:"20 min"},
+    ], nextPickup:"Tomorrow, 06:30 AM" },
+  { bin_id:"Bin 2", level:60,  previousLevel:42,  location:"Zone B · Park Street",     emoji:"🗑️", temp:31, humidity:72, gas:310, battery:63, latDec:13.0569, lngDec:80.2425, lat:"13.0569° N", lng:"80.2425° E",
+    cleanHistory:[
+      {date:"Today, 08:00 AM",     type:"cleaned", worker:"Meena R.",    role:"Senior Cleaner",   weight:"26 kg", duration:"25 min"},
+      {date:"Yesterday, 08:30 AM", type:"missed",   worker:"—",          role:"No pickup",        weight:"—",     duration:"—"},
+      {date:"15 Mar, 07:50 AM",    type:"cleaned", worker:"Suresh P.",   role:"Sanitation Staff", weight:"19 kg", duration:"20 min"},
+      {date:"14 Mar, 08:00 AM",    type:"cleaned", worker:"Meena R.",    role:"Senior Cleaner",   weight:"23 kg", duration:"22 min"},
+    ], nextPickup:"Today, 04:00 PM" },
+  { bin_id:"Bin 3", level:92,  previousLevel:71,  location:"Zone C · Central Market",  emoji:"🚮", temp:35, humidity:85, gas:750, battery:22, latDec:13.0478, lngDec:80.2108, lat:"13.0478° N", lng:"80.2108° E",
+    cleanHistory:[
+      {date:"Yesterday, 09:00 AM", type:"cleaned", worker:"Kumar V.",    role:"Senior Cleaner",   weight:"34 kg", duration:"30 min"},
+      {date:"15 Mar, 09:15 AM",    type:"partial",  worker:"Lakshmi T.", role:"Junior Staff",     weight:"15 kg", duration:"14 min"},
+      {date:"14 Mar, 08:45 AM",    type:"missed",   worker:"—",          role:"No pickup",        weight:"—",     duration:"—"},
+      {date:"13 Mar, 09:00 AM",    type:"cleaned", worker:"Kumar V.",    role:"Senior Cleaner",   weight:"29 kg", duration:"28 min"},
+    ], nextPickup:"🚨 URGENT — Immediate pickup!" },
+  { bin_id:"Bin 4", level:10,  previousLevel:6,   location:"Zone D · City Hall",       emoji:"♻️",  temp:27, humidity:48, gas:95,  battery:94, latDec:13.0604, lngDec:80.2496, lat:"13.0604° N", lng:"80.2496° E",
+    cleanHistory:[
+      {date:"Today, 07:00 AM",     type:"cleaned", worker:"Anbu S.",     role:"Senior Cleaner",   weight:"5 kg",  duration:"10 min"},
+      {date:"Yesterday, 07:15 AM", type:"cleaned", worker:"Anbu S.",     role:"Senior Cleaner",   weight:"8 kg",  duration:"12 min"},
+      {date:"15 Mar, 07:00 AM",    type:"cleaned", worker:"Deepa K.",    role:"Sanitation Staff", weight:"6 kg",  duration:"11 min"},
+      {date:"14 Mar, 07:05 AM",    type:"cleaned", worker:"Anbu S.",     role:"Senior Cleaner",   weight:"7 kg",  duration:"10 min"},
+    ], nextPickup:"Tomorrow, 07:00 AM" },
+  { bin_id:"Bin 5", level:78,  previousLevel:55,  location:"Zone E · Bus Stand",       emoji:"🗑️", temp:33, humidity:79, gas:580, battery:41, latDec:13.0843, lngDec:80.2705, lat:"13.0843° N", lng:"80.2705° E",
+    cleanHistory:[
+      {date:"Yesterday, 10:00 AM", type:"cleaned", worker:"Selvam R.",   role:"Senior Cleaner",   weight:"30 kg", duration:"27 min"},
+      {date:"15 Mar, 10:30 AM",    type:"partial",  worker:"Geetha M.",  role:"Junior Staff",     weight:"14 kg", duration:"15 min"},
+      {date:"14 Mar, 10:00 AM",    type:"cleaned", worker:"Selvam R.",   role:"Senior Cleaner",   weight:"28 kg", duration:"26 min"},
+      {date:"13 Mar, 10:15 AM",    type:"cleaned", worker:"Selvam R.",   role:"Senior Cleaner",   weight:"25 kg", duration:"24 min"},
+    ], nextPickup:"Today, 06:00 PM" },
+  { bin_id:"Bin 6", level:95,  previousLevel:78,  location:"Zone F · Fish Market",     emoji:"🚮", temp:37, humidity:91, gas:920, battery:15, latDec:13.0368, lngDec:80.2060, lat:"13.0368° N", lng:"80.2060° E",
+    cleanHistory:[
+      {date:"2 days ago, 11:00 AM",type:"cleaned", worker:"Vijay T.",    role:"Senior Cleaner",   weight:"40 kg", duration:"35 min"},
+      {date:"3 days ago, 10:45 AM",type:"missed",   worker:"—",          role:"No pickup",        weight:"—",     duration:"—"},
+      {date:"14 Mar, 11:00 AM",    type:"partial",  worker:"Nirmala P.", role:"Junior Staff",     weight:"18 kg", duration:"16 min"},
+      {date:"13 Mar, 10:50 AM",    type:"cleaned", worker:"Vijay T.",    role:"Senior Cleaner",   weight:"38 kg", duration:"33 min"},
+    ], nextPickup:"🚨 URGENT — Immediate pickup!" },
+  { bin_id:"Bin 7", level:45,  previousLevel:30,  location:"Zone G · Hospital Road",   emoji:"♻️",  temp:29, humidity:60, gas:200, battery:76, latDec:13.0740, lngDec:80.2300, lat:"13.0740° N", lng:"80.2300° E",
+    cleanHistory:[
+      {date:"Today, 06:00 AM",     type:"cleaned", worker:"Bharathi N.", role:"Senior Cleaner",   weight:"17 kg", duration:"18 min"},
+      {date:"Yesterday, 06:10 AM", type:"cleaned", worker:"Bharathi N.", role:"Senior Cleaner",   weight:"20 kg", duration:"19 min"},
+      {date:"15 Mar, 06:00 AM",    type:"cleaned", worker:"Ramesh C.",   role:"Sanitation Staff", weight:"15 kg", duration:"17 min"},
+      {date:"14 Mar, 06:15 AM",    type:"partial",  worker:"Muthu S.",   role:"Junior Staff",     weight:"9 kg",  duration:"11 min"},
+    ], nextPickup:"Tomorrow, 06:00 AM" },
+  { bin_id:"Bin 8", level:30,  previousLevel:18,  location:"Zone H · School Lane",     emoji:"🗑️", temp:26, humidity:52, gas:140, battery:88, latDec:13.0512, lngDec:80.2714, lat:"13.0512° N", lng:"80.2714° E",
+    cleanHistory:[
+      {date:"Today, 07:30 AM",     type:"cleaned", worker:"Usha M.",     role:"Senior Cleaner",   weight:"11 kg", duration:"14 min"},
+      {date:"Yesterday, 07:45 AM", type:"cleaned", worker:"Usha M.",     role:"Senior Cleaner",   weight:"14 kg", duration:"15 min"},
+      {date:"15 Mar, 07:30 AM",    type:"cleaned", worker:"Pandian K.",  role:"Sanitation Staff", weight:"13 kg", duration:"14 min"},
+      {date:"14 Mar, 07:35 AM",    type:"cleaned", worker:"Usha M.",     role:"Senior Cleaner",   weight:"12 kg", duration:"13 min"},
+    ], nextPickup:"Tomorrow, 07:30 AM" },
+];
+
+/* ═══════════════════════════════════════════
+   🤖 AI / ML ENGINE
+═══════════════════════════════════════════ */
+
+// 🏆 Smart Priority Score (0–100) + Label
+// Factors: fill level, fill rate, gas, battery, temperature
+function getPriorityScore(bin){
+  const rate    = bin.level - bin.previousLevel;
+  let score = 0;
+  score += bin.level * 0.45;                              // fill level (45%)
+  score += Math.min(rate, 25) * 1.2;                      // fill rate  (up to 30pts)
+  score += (bin.gas >= 600 ? 15 : bin.gas >= 300 ? 7 : 0); // gas/smell
+  score += (bin.battery <= 20 ? 8 : bin.battery <= 40 ? 3 : 0); // battery
+  score += (bin.temp >= 36 ? 5 : 0);                      // heat
+  return Math.min(Math.round(score), 100);
+}
+
+function getPriority(level, previousLevel){
+  const rate = level - previousLevel;
+  if(level > 80 || rate > 15) return 'HIGH';
+  if(level > 50)               return 'MEDIUM';
+  return 'LOW';
+}
+
+// ⏱️ Fill Level Prediction — time until full
+function predictFillTime(level, previousLevel){
+  const rate = level - previousLevel;
+  if(rate <= 0)  return '— Stable';
+  const remaining = 100 - level;
+  const hours = (remaining / rate).toFixed(1);
+  if(hours <= 0) return 'Full now';
+  if(hours < 1)  return Math.round(hours * 60) + ' mins';
+  return hours + ' hrs';
+}
+
+// 🔮 Prediction confidence label
+function getPredictionConfidence(level, previousLevel){
+  const rate = level - previousLevel;
+  if(rate > 20)  return { label:'High confidence', cls:'danger' };
+  if(rate > 8)   return { label:'Medium confidence', cls:'warn' };
+  if(rate > 0)   return { label:'Low confidence', cls:'ok' };
+  return { label:'No change', cls:'ok' };
+}
+
+// 🔢 Priority config for UI
+const priorityConf = {
+  HIGH:   { icon:'🔴', cls:'priority-high',   bg:'rgba(231,76,60,.14)',   border:'rgba(231,76,60,.35)',   col:'var(--red)'    },
+  MEDIUM: { icon:'🟡', cls:'priority-medium', bg:'rgba(244,197,66,.12)',  border:'rgba(244,197,66,.3)',   col:'var(--yellow)' },
+  LOW:    { icon:'🟢', cls:'priority-low',    bg:'rgba(46,204,113,.11)',  border:'rgba(46,204,113,.28)',  col:'var(--green)'  },
+};
+
+// ✅ Compute AI fields on every bin at load time
+binData.forEach(bin => {
+  bin.priority    = getPriority(bin.level, bin.previousLevel);
+  bin.priorityScore = getPriorityScore(bin);
+  bin.prediction  = predictFillTime(bin.level, bin.previousLevel);
+  bin.predConf    = getPredictionConfidence(bin.level, bin.previousLevel);
+});
+
+/* ═══════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════ */
+const S  = l => l>=75?'full':l>=40?'medium':'low';
+const C  = l => l>=75?'var(--red)':l>=40?'var(--yellow)':'var(--green)';
+const E  = l => l>=75?'🔴':l>=40?'🟡':'🟢';
+const now = () => new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const tSt = t => t>=36?'danger':t>=32?'warn':'ok';
+const hSt = h => h>=80?'danger':h>=65?'warn':'ok';
+const gSt = g => g>=600?'danger':g>=300?'warn':'ok';
+const bSt = b => b<=20?'danger':b<=40?'warn':'ok';
+const slabel = {ok:'✅ Normal',warn:'⚠️ Warning',danger:'🚨 Alert'};
+
+function fakeHistory(cur){
+  return ['Mon','Tue','Wed','Thu','Fri','Sat','Today'].map(d=>
+    ({day:d, val:Math.max(5,Math.min(100,cur+Math.floor((Math.random()-.5)*45)))}));
+}
+
+/* ═══════════════════════════════════════════
+   LIVE CLOCK
+═══════════════════════════════════════════ */
+function updateClock(){
+  const d = new Date();
+  document.getElementById('clock-time').textContent =
+    d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('clock-date').textContent =
+    d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
+updateClock();
+setInterval(updateClock,1000);
+
+/* ═══════════════════════════════════════════
+   KPI UPDATE
+═══════════════════════════════════════════ */
+function updateKPI(data){
+  const isFiltered = data.length !== binData.length;
+  const lo  = data.filter(b=>S(b.level)==='low').length;
+  const me  = data.filter(b=>S(b.level)==='medium').length;
+  const fu  = data.filter(b=>S(b.level)==='full').length;
+  const avg = data.length ? Math.round(data.reduce((a,b)=>a+b.level,0)/data.length) : 0;
+  const bat = data.filter(b=>bSt(b.battery)!=='ok').length;
+
+  /* — KPI numbers reflect the current filtered view — */
+  animateKPI('kpi-total',  data.length);
+  animateKPI('kpi-empty',  lo);
+  animateKPI('kpi-medium', me);
+  animateKPI('kpi-full',   fu);
+  animateKPI('kpi-avg',    avg, '%');
+  animateKPI('kpi-bat',    bat);
+
+  /* — show/hide filter notice banner & update label — */
+  const notice = document.getElementById('kpiFilterNotice');
+  const totalLabel = document.getElementById('kpi-total-label');
+  const filterLabels = { low:'🟢 Showing: Empty bins only', medium:'🟡 Showing: Half-full bins only', full:'🔴 Showing: Full bins only — immediate pickup needed!' };
+  if(isFiltered){
+    notice.classList.add('visible');
+    document.getElementById('kfn-text').textContent = filterLabels[cf] || 'Showing filtered results';
+    if(totalLabel) totalLabel.textContent = 'Showing (filtered)';
+  } else {
+    notice.classList.remove('visible');
+    if(totalLabel) totalLabel.textContent = 'Total Bins';
+  }
+
+  /* — KPI bar item highlight: dim items not relevant to filter — */
+  const kpiItems = document.querySelectorAll('#kpiBar .kpi-item');
+  kpiItems.forEach(item => item.style.opacity = '1');
+  if(cf !== 'all'){
+    /* highlight only the matching KPI, dim others slightly */
+    kpiItems.forEach((item,i) => {
+      const relevant = (cf==='low' && i===1) || (cf==='medium' && i===2) || (cf==='full' && i===3);
+      item.style.opacity    = relevant ? '1' : '0.45';
+      item.style.transition = 'opacity .35s';
+    });
+  }
+
+  /* — filter button badges always show FULL dataset counts — */
+  const allLo = binData.filter(b=>S(b.level)==='low').length;
+  const allMe = binData.filter(b=>S(b.level)==='medium').length;
+  const allFu = binData.filter(b=>S(b.level)==='full').length;
+  document.getElementById('cb-all').textContent  = binData.length;
+  document.getElementById('cb-low').textContent  = allLo;
+  document.getElementById('cb-med').textContent  = allMe;
+  document.getElementById('cb-full').textContent = allFu;
+}
+
+/* smooth number count-up animation for KPI cells */
+function animateKPI(id, target, suffix=''){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const start   = parseInt(el.textContent) || 0;
+  const diff    = target - start;
+  const steps   = 18;
+  let   step    = 0;
+  clearInterval(el._kpiTimer);
+  el._kpiTimer = setInterval(()=>{
+    step++;
+    const val = Math.round(start + diff * (step/steps));
+    el.textContent = val + suffix;
+    if(step >= steps){ el.textContent = target + suffix; clearInterval(el._kpiTimer); }
+  }, 22);
+}
+
+/* ═══════════════════════════════════════════
+   SORT
+═══════════════════════════════════════════ */
+function applySort(data){
+  const v = document.getElementById('sortSelect').value;
+  const d = [...data];
+  if(v==='level-desc') d.sort((a,b)=>b.level-a.level);
+  else if(v==='level-asc') d.sort((a,b)=>a.level-b.level);
+  else if(v==='battery') d.sort((a,b)=>a.battery-b.battery);
+  else {
+    /* default: full first, then medium, then low */
+    const ord={full:0,medium:1,low:2};
+    d.sort((a,b)=>ord[S(a.level)]-ord[S(b.level)]);
+  }
+  return d;
+}
+
+/* ═══════════════════════════════════════════
+   RENDER CARDS
+═══════════════════════════════════════════ */
+let currentData = [...binData];
+
+function renderBins(data){
+  currentData = data;
+  const sorted = applySort(data);
+  const grid = document.getElementById('binsGrid');
+  grid.innerHTML='';
+
+  sorted.forEach((bin,i)=>{
+    const st=S(bin.level), em=E(bin.level), col=C(bin.level);
+    const ts=tSt(bin.temp), hs=hSt(bin.humidity), gs=gSt(bin.gas), bs=bSt(bin.battery);
+
+    /* mini sensor warnings for card */
+    const warnings=[];
+    if(gs==='danger') warnings.push({icon:'🤢',cls:'danger',txt:'Bad smell'});
+    else if(gs==='warn') warnings.push({icon:'🌫️',cls:'warn',txt:'Mild smell'});
+    if(bs==='danger') warnings.push({icon:'🔋',cls:'danger',txt:'Low battery'});
+    else if(bs==='warn') warnings.push({icon:'🔋',cls:'warn',txt:'Battery'});
+    if(ts==='danger') warnings.push({icon:'🌡️',cls:'warn',txt:'Hot'});
+    if(hs==='danger') warnings.push({icon:'💧',cls:'warn',txt:'Humid'});
+
+    const pc  = priorityConf[bin.priority];
+    const card=document.createElement('div');
+    card.className=`bin-card status-${st}`;
+    card.style.animationDelay=(i*.07)+'s';
+    card.onclick=()=>openModal(binData.indexOf(bin));
+
+    card.innerHTML=`
+      <div class="location-badge">${bin.location.split('·')[0].trim()}</div>
+      <div class="alert-badge">🔔</div>
+      <div class="urgent-banner">⚠️ REQUIRES IMMEDIATE PICKUP ⚠️</div>
+      <div class="bin-graphic">
+        <div class="bin-lid"></div>
+        <div class="bin-body"><div class="bin-fill" data-lv="${bin.level}"></div></div>
+        <div class="bin-symbol">${bin.emoji}</div>
+      </div>
+      <div class="bin-info">
+        <div class="bin-name">${bin.bin_id}</div>
+        <div class="status-emoji">${em}</div>
+        <div class="percent-row">
+          <div class="percent-bar-track"><div class="percent-bar-fill" data-lv="${bin.level}"></div></div>
+          <div class="percent-num">${bin.level}%</div>
+        </div>
+        <div class="last-updated">⏱ ${now()}</div>
+        <!-- 🤖 AI BADGES -->
+        <div class="ai-card-row">
+          <div class="ai-priority-badge ${pc.cls}">${pc.icon} ${bin.priority} · ${bin.priorityScore}</div>
+          <div class="ai-predict-badge">🔮 ${bin.prediction}</div>
+        </div>
+        ${warnings.length?`<div class="card-sensors">${warnings.slice(0,3).map(w=>`<div class="cs-pill ${w.cls}">${w.icon} ${w.txt}</div>`).join('')}</div>`:''}
+        <div class="tap-hint">👆</div>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  /* animate fills */
+  requestAnimationFrame(()=>setTimeout(()=>{
+    document.querySelectorAll('.bin-fill').forEach(el=>el.style.height=el.dataset.lv+'%');
+    document.querySelectorAll('.percent-bar-fill').forEach(el=>el.style.width=el.dataset.lv+'%');
+  },80));
+
+  updateKPI(data);
+
+  const fu=data.filter(b=>S(b.level)==='full');
+  if(fu.length) showToast(`🚨 ${fu.length} bin${fu.length>1?'s':''} need immediate collection!`);
+}
+
+/* ═══════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════ */
+function openModal(idx){
+  const bin=binData[idx];
+  const st=S(bin.level), col=C(bin.level);
+
+  document.getElementById('m-icon').textContent=bin.emoji;
+  document.getElementById('m-title').textContent=bin.bin_id;
+  document.getElementById('m-location').textContent=`${bin.location} · ${now()}`;
+
+  const badge=document.getElementById('m-badge');
+  const btext=st==='full'?'🔴 FULL':st==='medium'?'🟡 HALF FULL':'🟢 EMPTY';
+  const bbg  =st==='full'?'rgba(231,76,60,.14)':st==='medium'?'rgba(244,197,66,.12)':'rgba(46,204,113,.1)';
+  const bbor =st==='full'?col:st==='medium'?col:col;
+  badge.textContent=btext;
+  badge.style.cssText=`background:${bbg};color:${col};border:1px solid ${col};padding:7px 14px;border-radius:40px;font-weight:800;font-size:.8rem;`;
+
+  /* Alerts */
+  const alerts=[];
+  if(st==='full') alerts.push({c:'danger',m:'🚨 Bin is FULL — immediate pickup needed!'});
+  else if(st==='medium') alerts.push({c:'warn',m:'⚠️ Bin is filling — schedule pickup soon'});
+  else alerts.push({c:'ok',m:'✅ Bin level is normal'});
+  if(gSt(bin.gas)==='danger') alerts.push({c:'danger',m:'🤢 Strong smell — urgent action!'});
+  else if(gSt(bin.gas)==='warn') alerts.push({c:'warn',m:'🌫️ Mild odour detected'});
+  if(bSt(bin.battery)==='danger') alerts.push({c:'danger',m:'🔋 Battery critical — replace now!'});
+  else if(bSt(bin.battery)==='warn') alerts.push({c:'warn',m:'🔋 Battery running low'});
+  if(tSt(bin.temp)==='danger') alerts.push({c:'warn',m:'🌡️ High temperature inside bin'});
+  document.getElementById('m-alerts').innerHTML=alerts.map(a=>`<div class="m-alert ${a.c}">${a.m}</div>`).join('');
+
+  /* 🤖 AI INSIGHTS PANEL */
+  const pc   = priorityConf[bin.priority];
+  const rate = bin.level - bin.previousLevel;
+  const aiPanel = document.getElementById('m-ai-panel');
+  aiPanel.innerHTML=`
+    <div class="ai-panel-header"><span>🤖</span> AI Insights</div>
+    <div class="ai-panel-grid">
+
+      <div class="ai-metric">
+        <div class="ai-metric-icon" style="background:${pc.bg};border-color:${pc.border}">🏆</div>
+        <div class="ai-metric-body">
+          <div class="ai-metric-label">Smart Priority</div>
+          <div class="ai-metric-value" style="color:${pc.col}">${pc.icon} ${bin.priority}</div>
+          <div class="ai-metric-sub">Score: ${bin.priorityScore} / 100</div>
+          <div class="ai-score-bar"><div class="ai-score-fill" data-w="${bin.priorityScore}"
+            style="background:${pc.col}"></div></div>
+        </div>
+      </div>
+
+      <div class="ai-metric">
+        <div class="ai-metric-icon" style="background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.3)">🔮</div>
+        <div class="ai-metric-body">
+          <div class="ai-metric-label">Fill Prediction</div>
+          <div class="ai-metric-value" style="color:var(--purple)">${bin.prediction}</div>
+          <div class="ai-metric-sub ${bin.predConf.cls}">${bin.predConf.label}</div>
+          <div class="ai-metric-sub" style="margin-top:2px">Fill rate: ${rate > 0 ? '+'+rate : rate}% since last read</div>
+        </div>
+      </div>
+
+      <div class="ai-metric">
+        <div class="ai-metric-icon" style="background:rgba(79,195,247,.12);border-color:rgba(79,195,247,.25)">📊</div>
+        <div class="ai-metric-body">
+          <div class="ai-metric-label">Fill Rate Trend</div>
+          <div class="ai-metric-value" style="color:var(--blue)">${rate > 0 ? '📈 Rising' : rate < 0 ? '📉 Falling' : '➡️ Stable'}</div>
+          <div class="ai-metric-sub">${Math.abs(rate)}% change since last reading</div>
+          <div class="ai-metric-sub" style="margin-top:2px">Prev reading: ${bin.previousLevel}%</div>
+        </div>
+      </div>
+
+      <div class="ai-metric">
+        <div class="ai-metric-icon" style="background:rgba(251,146,60,.12);border-color:rgba(251,146,60,.25)">💡</div>
+        <div class="ai-metric-body">
+          <div class="ai-metric-label">AI Recommendation</div>
+          <div class="ai-metric-value" style="color:var(--orange);font-size:.88rem">
+            ${bin.priority==='HIGH'   ? 'Dispatch truck now' :
+              bin.priority==='MEDIUM' ? 'Schedule pickup today' :
+                                        'No action needed'}
+          </div>
+          <div class="ai-metric-sub">
+            ${bin.priority==='HIGH'   ? 'Bin needs immediate attention' :
+              bin.priority==='MEDIUM' ? 'Plan pickup within 4–6 hrs' :
+                                        'Monitor — next scheduled pickup'}
+          </div>
+        </div>
+      </div>
+
+    </div>`;
+
+  /* animate AI score bar */
+  requestAnimationFrame(()=>setTimeout(()=>{
+    aiPanel.querySelectorAll('.ai-score-fill').forEach(el=>el.style.width=el.dataset.w+'%');
+  },150));
+
+  /* Gauge */
+  const arc=document.getElementById('m-gauge-arc');
+  arc.style.stroke=col; arc.style.strokeDashoffset=283;
+  const pctEl=document.getElementById('m-gauge-pct');
+  pctEl.textContent='0%'; pctEl.style.color=col;
+  const fb=document.getElementById('m-fill-bar');
+  fb.style.width='0%'; fb.style.background=col; fb.style.boxShadow=`0 0 12px ${col}`;
+  setTimeout(()=>{
+    arc.style.strokeDashoffset=283-(283*bin.level/100);
+    pctEl.textContent=bin.level+'%';
+    fb.style.width=bin.level+'%';
+  },140);
+  const dmap={low:'Bin is mostly empty. No pickup needed right now.',medium:'Bin is half full. Plan a pickup soon.',full:'Bin is completely full! Collect immediately.'};
+  document.getElementById('m-fill-desc').textContent=dmap[st];
+
+  /* Sensor cards */
+  const sensors=[
+    {icon:'🌡️',label:'Temperature', value:bin.temp,     unit:'°C',  bar:Math.min(100,(bin.temp/45)*100),   bCol:'var(--orange)', scCol:'var(--orange)', st:tSt(bin.temp),
+     desc:tSt(bin.temp)==='danger'?'Very hot inside bin':tSt(bin.temp)==='warn'?'Slightly warm':'Normal temperature'},
+    {icon:'💧',label:'Humidity',     value:bin.humidity, unit:'%',   bar:bin.humidity,                       bCol:'var(--blue)',   scCol:'var(--blue)',   st:hSt(bin.humidity),
+     desc:hSt(bin.humidity)==='danger'?'Very humid — wet waste':hSt(bin.humidity)==='warn'?'Moderate moisture':'Dry & normal'},
+    {icon:'🤢',label:'Smell / Gas',  value:bin.gas,      unit:'ppm', bar:Math.min(100,(bin.gas/1000)*100),   bCol:'var(--purple)', scCol:'var(--purple)', st:gSt(bin.gas),
+     desc:gSt(bin.gas)==='danger'?'Strong odour — urgent pickup!':gSt(bin.gas)==='warn'?'Mild smell detected':'Air is clean ✨'},
+    {icon:'🔋',label:'Battery',      value:bin.battery,  unit:'%',   bar:bin.battery,
+     bCol:bSt(bin.battery)==='danger'?'var(--red)':bSt(bin.battery)==='warn'?'var(--yellow)':'var(--green)',
+     scCol:bSt(bin.battery)==='danger'?'var(--red)':bSt(bin.battery)==='warn'?'var(--yellow)':'var(--green)',
+     st:bSt(bin.battery),desc:bSt(bin.battery)==='danger'?'Replace battery immediately!':bSt(bin.battery)==='warn'?'Battery running low':'Battery is healthy'},
+  ];
+
+  const sg=document.getElementById('m-sensor-grid');
+  sg.innerHTML=sensors.map(s=>`
+    <div class="sensor-card" style="--sc-col:${s.scCol}">
+      <div class="sc-top"><span class="sc-icon">${s.icon}</span><span class="sc-label">${s.label}</span></div>
+      <div><span class="sc-value" style="color:${s.scCol}">${s.value}</span><span class="sc-unit">${s.unit}</span></div>
+      <div class="sc-bar-track"><div class="sc-bar-fill" data-w="${s.bar}" style="background:${s.bCol};"></div></div>
+      <div class="sc-status ${s.st}">${slabel[s.st]}</div>
+      <div class="sc-desc">${s.desc}</div>
+    </div>`).join('')+`
+    <div class="sensor-card gps-card" style="--sc-col:var(--blue)">
+      <div class="sc-top">
+        <span class="sc-icon">📍</span>
+        <span class="sc-label">GPS Location — ${bin.location}</span>
+        <div class="sc-status ok" style="margin-left:auto">✅ Signal Active</div>
+      </div>
+      <div class="gps-map-wrap">
+        <div class="gps-map-loading" id="gps-loading"><span>📍</span>&nbsp;Loading map…</div>
+        <iframe src="https://www.openstreetmap.org/export/embed.html?bbox=${(bin.lngDec-.012).toFixed(4)}%2C${(bin.latDec-.008).toFixed(4)}%2C${(bin.lngDec+.012).toFixed(4)}%2C${(bin.latDec+.008).toFixed(4)}&layer=mapnik&marker=${bin.latDec}%2C${bin.lngDec}"
+          onload="var l=document.getElementById('gps-loading');if(l){l.style.opacity='0';setTimeout(()=>l.style.display='none',400);}"
+          allowfullscreen loading="lazy"></iframe>
+      </div>
+      <div class="gps-coords-row">
+        <div class="gps-coord-pill">🌐 ${bin.lat}</div>
+        <div class="gps-coord-pill">🌐 ${bin.lng}</div>
+        <a class="gps-open-btn" href="https://www.openstreetmap.org/?mlat=${bin.latDec}&mlon=${bin.lngDec}#map=17/${bin.latDec}/${bin.lngDec}" target="_blank">🗺️ Open in Maps</a>
+      </div>
+    </div>`;
+
+  setTimeout(()=>sg.querySelectorAll('.sc-bar-fill').forEach(el=>el.style.width=el.dataset.w+'%'),180);
+
+  /* 7-day history */
+  const hist=fakeHistory(bin.level);
+  const maxH=Math.max(...hist.map(h=>h.val));
+  document.getElementById('m-hist-bars').innerHTML=hist.map(h=>{
+    const pct=(h.val/maxH)*100;
+    return `<div class="hbar" data-h="${pct}" style="background:${C(h.val)}">
+      <div class="hbar-tooltip">${h.day}: ${h.val}%</div>
+    </div>`;
+  }).join('');
+  document.getElementById('m-hist-labels').innerHTML=hist.map(h=>`<div class="hl">${h.day}</div>`).join('');
+  setTimeout(()=>document.querySelectorAll('.hbar').forEach(el=>el.style.height=el.dataset.h+'%'),260);
+
+  /* Cleaned history */
+  const tconf={
+    cleaned:{icon:'🧹',label:'Fully Cleaned',cls:'cleaned'},
+    partial:{icon:'🪣',label:'Partial Clean', cls:'partial'},
+    missed: {icon:'❌',label:'Missed',         cls:'missed'},
+  };
+  document.getElementById('m-cleaned-timeline').innerHTML=bin.cleanHistory.map(c=>{
+    const t=tconf[c.type];
+    const init=c.worker!=='—'?c.worker.split(' ').map(w=>w[0]).join('').slice(0,2):'?';
+    const workerHtml=c.worker!=='—'
+      ?`<div class="tl-worker"><div class="tl-avatar">${init}</div><div><div class="tl-wname">👷 ${c.worker}</div><div class="tl-wrole">${c.role}</div></div></div>`
+      :`<div class="tl-worker"><div class="tl-avatar" style="background:rgba(231,76,60,.3)">!</div><div><div class="tl-wname" style="color:var(--red)">No worker assigned</div><div class="tl-wrole">Pickup was missed</div></div></div>`;
+    const metaHtml=c.weight!=='—'?`<div class="tl-meta"><div class="tl-meta-item">⚖️ ${c.weight}</div><div class="tl-meta-item">⏱️ ${c.duration}</div></div>`:'';
+    return `<div class="tl-item">
+      <div class="tl-left"><div class="tl-dot">${t.icon}</div><div class="tl-line"></div></div>
+      <div class="tl-content">
+        <div class="tl-header"><div class="tl-date">📅 ${c.date}</div><div class="tl-badge ${t.cls}">${t.label}</div></div>
+        ${metaHtml}${workerHtml}
+      </div></div>`;
+  }).join('');
+
+  const isUrgent=bin.nextPickup.includes('URGENT');
+  const np=document.getElementById('m-next-pickup');
+  np.innerHTML=`<div class="next-pickup-icon">${isUrgent?'🚨':'🚛'}</div>
+    <div class="next-pickup-info">
+      <strong style="color:${isUrgent?'var(--red)':'var(--blue)'}">${bin.nextPickup}</strong>
+      <span>${isUrgent?'Bin is overflowing — dispatch immediately!':'Scheduled next collection time'}</span>
+    </div>`;
+  np.style.background=isUrgent?'rgba(231,76,60,.07)':'rgba(79,195,247,.06)';
+  np.style.border=`1px solid ${isUrgent?'rgba(231,76,60,.28)':'rgba(79,195,247,.18)'}`;
+  np.style.borderRadius='12px';np.style.padding='11px 15px';
+
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function overlayClick(e){if(e.target===document.getElementById('modal-overlay'))closeModal();}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');document.body.style.overflow='';}
+document.addEventListener('keydown',e=>e.key==='Escape'&&closeModal());
+
+/* ═══════════════════════════════════════════
+   FILTER
+═══════════════════════════════════════════ */
+let cf='all';
+function filterBins(f,ev){
+  cf=f;
+  document.querySelectorAll('.ctrl-btn').forEach(b=>b.classList.remove('active'));
+  if(ev) ev.currentTarget.classList.add('active');
+  const fd=f==='all'?binData:binData.filter(b=>S(b.level)===f);
+  renderBins(fd);
+  document.getElementById('emptyState').style.display=fd.length?'none':'flex';
+  document.getElementById('binsGrid').style.display=fd.length?'grid':'none';
+}
+
+/* ═══════════════════════════════════════════
+   REFRESH — keeps sensor data stable, only re-renders
+═══════════════════════════════════════════ */
+function refreshData(){
+  /* Only re-animate — don't scramble values (preserves trust) */
+  document.querySelectorAll('.bin-fill').forEach(el=>{el.style.height='0%';});
+  document.querySelectorAll('.percent-bar-fill').forEach(el=>{el.style.width='0%';});
+  setTimeout(()=>{
+    document.querySelectorAll('.bin-fill').forEach(el=>{el.style.height=el.dataset.lv+'%';});
+    document.querySelectorAll('.percent-bar-fill').forEach(el=>{el.style.width=el.dataset.lv+'%';});
+  },100);
+  updateClock();
+  showToast('✅ Dashboard refreshed!');
+}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+let toastTimer=null;
+function showToast(msg){
+  clearTimeout(toastTimer);
+  const t=document.getElementById('toast');
+  t.querySelector('#toastMsg').textContent=msg;
+  t.classList.add('show');
+  toastTimer=setTimeout(()=>t.classList.remove('show'),4500);
+}
+
+/* ═══════════════════════════════════════════
+   TRUCK DATA
+═══════════════════════════════════════════ */
+const truckData = [
+  {
+    id:"TRK-01", driver:"Murugan K.",   phone:"98401 23456", status:"collecting",
+    load:72, capacity:100, unit:"bags",
+    latDec:13.0600, lngDec:80.2500,
+    lat:"13.0600° N", lng:"80.2500° E",
+    zone:"Zone A–C · Central Circuit",
+    binsServing:["Bin 1","Bin 3","Bin 4"],
+    started:"06:15 AM", eta:"10:30 AM",
+    trips:2, distKm:14.2,
+  },
+  {
+    id:"TRK-02", driver:"Senthil R.",   phone:"98402 34567", status:"enroute",
+    load:35, capacity:100, unit:"bags",
+    latDec:13.0750, lngDec:80.2600,
+    lat:"13.0750° N", lng:"80.2600° E",
+    zone:"Zone E–F · North Circuit",
+    binsServing:["Bin 5","Bin 6"],
+    started:"07:00 AM", eta:"11:00 AM",
+    trips:1, distKm:8.7,
+  },
+  {
+    id:"TRK-03", driver:"Lakshmi V.",   phone:"98403 45678", status:"done",
+    load:100, capacity:100, unit:"bags",
+    latDec:13.0450, lngDec:80.2200,
+    lat:"13.0450° N", lng:"80.2200° E",
+    zone:"Zone B · Park Circuit",
+    binsServing:["Bin 2"],
+    started:"05:30 AM", eta:"Completed",
+    trips:3, distKm:22.1,
+  },
+  {
+    id:"TRK-04", driver:"Arjun P.",     phone:"98404 56789", status:"idle",
+    load:0,  capacity:100, unit:"bags",
+    latDec:13.0550, lngDec:80.2650,
+    lat:"13.0550° N", lng:"80.2650° E",
+    zone:"Zone G–H · East Circuit",
+    binsServing:["Bin 7","Bin 8"],
+    started:"—", eta:"Awaiting dispatch",
+    trips:0, distKm:0,
+  },
+];
+
+/* ═══════════════════════════════════════════
+   🌍 LANGUAGE SYSTEM — Tamil / English
+═══════════════════════════════════════════ */
+let currentLang = 'en';
+
+const translations = {
+  en: {
+    'nav-bins':       '🗑️ Dustbins',
+    'nav-trucks':     '🚛 Trucks',
+    'nav-analytics':  '📊 Analytics',
+    'kpi-total-label':'Total Bins',
+    'header-subtitle':'IoT Sanitation Operations Dashboard',
+    'live-label':     'LIVE',
+    'ctrl-all':       '🗂️ All',
+    'ctrl-empty':     '🟢 Empty',
+    'ctrl-half':      '🟡 Half',
+    'ctrl-full':      '🔴 Full',
+    'sort-default':   'Default',
+    'sort-hi':        'Fill ↑ High→Low',
+    'sort-lo':        'Fill ↓ Low→High',
+    'sort-bat':       'Battery ↓ Low',
+    'refresh-btn':    '🔄 Refresh',
+  },
+  ta: {
+    'nav-bins':       '🗑️ தொட்டிகள்',
+    'nav-trucks':     '🚛 வண்டிகள்',
+    'nav-analytics':  '📊 பகுப்பாய்வு',
+    'kpi-total-label':'மொத்த தொட்டிகள்',
+    'header-subtitle':'IoT சுகாதார நடவடிக்கை டாஷ்போர்டு',
+    'live-label':     'நேரலை',
+    'ctrl-all':       '🗂️ அனைத்தும்',
+    'ctrl-empty':     '🟢 காலி',
+    'ctrl-half':      '🟡 பாதி',
+    'ctrl-full':      '🔴 நிரம்பியது',
+    'sort-default':   'இயல்புநிலை',
+    'sort-hi':        'நிரப்பல் ↑ அதிகம்→குறைவு',
+    'sort-lo':        'நிரப்பல் ↓ குறைவு→அதிகம்',
+    'sort-bat':       'பேட்டரி ↓ குறைவு',
+    'refresh-btn':    '🔄 புதுப்பி',
+  }
+};
+
+// Bin status labels in both languages
+const statusLabels = {
+  en: { full:'🔴 FULL', medium:'🟡 HALF', low:'🟢 EMPTY',
+        tap:'👆 Tap for details',
+        updated:'Last updated' },
+  ta: { full:'🔴 நிரம்பியது', medium:'🟡 பாதி', low:'🟢 காலி',
+        tap:'👆 விவரங்களுக்கு தொடவும்',
+        updated:'கடைசியாக புதுப்பிக்கப்பட்டது' }
+};
+
+function setLang(lang){
+  currentLang = lang;
+  document.getElementById('lang-en').classList.toggle('active', lang==='en');
+  document.getElementById('lang-ta').classList.toggle('active', lang==='ta');
+
+  /* Update all data-en / data-ta elements */
+  document.querySelectorAll('[data-en]').forEach(el=>{
+    el.textContent = el.getAttribute(`data-${lang}`) || el.getAttribute('data-en');
+  });
+
+  /* Save preference */
+  localStorage.setItem('sb_lang', lang);
+
+  /* Re-render bins with new language labels */
+  filterBins(cf);
+  showToast(lang==='ta' ? '🌍 தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது!' : '🌍 English selected!');
+}
+
+/* ═══════════════════════════════════════════
+   TAB SWITCHING
+═══════════════════════════════════════════ */
+function switchTab(tab){
+  ['bins','trucks','routes','analytics'].forEach(t=>{
+    const btn  = document.getElementById(`tab-${t}`);
+    const view = document.getElementById(`${t}-view`);
+    if(btn)  btn.classList.toggle('active', t===tab);
+    if(view){
+      if(t==='bins') view.style.display = t===tab ? 'block' : 'none';
+      else {
+        view.style.display = t===tab ? 'flex' : 'none';
+        view.classList.toggle('active', t===tab);
+      }
+    }
+  });
+  if(tab==='trucks'){
+    showTruckSkeletons();
+    setTimeout(()=>renderTrucks(truckData), 600);
+  }
+  if(tab==='analytics') renderAnalytics();
+  if(tab==='routes') setTimeout(()=>{ if(!leafletMap) initLeafletMap(); },100);
+}
+
+/* ═══════════════════════════════════════════
+   📊 ANALYTICS — D3.js ENGINE
+═══════════════════════════════════════════ */
+let currentRange = 'today';
+let selectedDriverRow = null;
+let anTooltip = null;
+
+/* ── Dataset per range ── */
+const analyticsData = {
+  today: {
+    kpis:[
+      {icon:'🗑️',val:'94',   label:{en:'Collections Today',   ta:'இன்று சேகரிப்பு'},      trend:'+6%',  up:true,  col:'var(--blue)'},
+      {icon:'⚖️',val:'612kg', label:{en:'Waste Collected',      ta:'சேகரிக்கப்பட்ட கழிவு'},  trend:'+4%',  up:true,  col:'var(--green)'},
+      {icon:'⚡',val:'96%',   label:{en:'On-Time Rate',          ta:'சரியான நேர விகிதம்'},    trend:'+2%',  up:true,  col:'var(--yellow)'},
+      {icon:'🚨',val:'2',     label:{en:'Missed Collections',    ta:'தவறிய சேகரிப்புகள்'},   trend:'-1',   up:false, col:'var(--red)'},
+      {icon:'🚛',val:'52km',  label:{en:'Distance Covered',      ta:'கவர் செய்த தூரம்'},      trend:'-3%',  up:false, col:'var(--orange)'},
+      {icon:'🤖',val:'93%',   label:{en:'ML Accuracy',           ta:'ML துல்லியம்'},           trend:'+2%',  up:true,  col:'var(--purple)'},
+    ],
+    areaDays:['6AM','8AM','10AM','12PM','2PM','4PM','6PM'],
+    areaVals:{
+      'Bin 3':[20,35,52,68,78,85,92],
+      'Bin 5':[30,40,55,62,70,74,78],
+      'Bin 6':[40,55,70,82,90,93,95],
+    },
+    barDays:['6AM','8AM','10AM','12PM','2PM','4PM','6PM'],
+    barVals:[8,14,18,22,16,12,4],
+    hbarZones:[
+      {z:'Zone F — Fish Market',  v:98},{z:'Zone C — Central Mkt',v:88},
+      {z:'Zone E — Bus Stand',    v:81},{z:'Zone B — Park Street', v:72},
+      {z:'Zone G — Hospital Rd',  v:62},{z:'Zone A — MG Road',     v:45},
+      {z:'Zone H — School Lane',  v:38},{z:'Zone D — City Hall',   v:22},
+    ],
+  },
+  week: {
+    kpis:[
+      {icon:'🗑️',val:'647',    label:{en:'Collections This Week', ta:'இந்த வார சேகரிப்பு'},  trend:'+8%',  up:true,  col:'var(--blue)'},
+      {icon:'⚖️',val:'4.2t',   label:{en:'Waste Collected',       ta:'சேகரிக்கப்பட்ட கழிவு'}, trend:'+5%',  up:true,  col:'var(--green)'},
+      {icon:'⚡',val:'94%',    label:{en:'On-Time Rate',           ta:'சரியான நேர விகிதம்'},   trend:'+1%',  up:true,  col:'var(--yellow)'},
+      {icon:'🚨',val:'4',      label:{en:'Missed Collections',     ta:'தவறிய சேகரிப்புகள்'},  trend:'+1',   up:false, col:'var(--red)'},
+      {icon:'🚛',val:'128km',  label:{en:'Distance Covered',       ta:'கவர் செய்த தூரம்'},     trend:'-2%',  up:false, col:'var(--orange)'},
+      {icon:'🤖',val:'91%',    label:{en:'ML Accuracy',            ta:'ML துல்லியம்'},          trend:'+3%',  up:true,  col:'var(--purple)'},
+    ],
+    areaDays:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    areaVals:{
+      'Bin 3':[30,45,62,55,75,82,92],
+      'Bin 5':[25,38,50,60,68,72,78],
+      'Bin 6':[35,52,65,78,85,90,95],
+    },
+    barDays:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    barVals:[82,95,110,98,125,118,60],
+    hbarZones:[
+      {z:'Zone F — Fish Market',  v:95},{z:'Zone C — Central Mkt',v:86},
+      {z:'Zone E — Bus Stand',    v:79},{z:'Zone B — Park Street', v:68},
+      {z:'Zone G — Hospital Rd',  v:58},{z:'Zone A — MG Road',     v:42},
+      {z:'Zone H — School Lane',  v:35},{z:'Zone D — City Hall',   v:20},
+    ],
+  },
+  month: {
+    kpis:[
+      {icon:'🗑️',val:'2,847',  label:{en:'Collections This Month',ta:'மாத சேகரிப்பு'},       trend:'+12%', up:true,  col:'var(--blue)'},
+      {icon:'⚖️',val:'18.4t',  label:{en:'Waste Collected',       ta:'சேகரிக்கப்பட்ட கழிவு'}, trend:'+8%',  up:true,  col:'var(--green)'},
+      {icon:'⚡',val:'94%',    label:{en:'On-Time Rate',           ta:'சரியான நேர விகிதம்'},   trend:'+3%',  up:true,  col:'var(--yellow)'},
+      {icon:'🚨',val:'7',      label:{en:'Missed Collections',     ta:'தவறிய சேகரிப்புகள்'},  trend:'+2',   up:false, col:'var(--red)'},
+      {icon:'🚛',val:'342km',  label:{en:'Distance Covered',       ta:'கவர் செய்த தூரம்'},     trend:'-5%',  up:false, col:'var(--orange)'},
+      {icon:'🤖',val:'91%',    label:{en:'ML Accuracy',            ta:'ML துல்லியம்'},          trend:'+4%',  up:true,  col:'var(--purple)'},
+    ],
+    areaDays:['W1','W2','W3','W4'],
+    areaVals:{
+      'Bin 3':[40,58,72,92],
+      'Bin 5':[28,45,62,78],
+      'Bin 6':[50,68,80,95],
+    },
+    barDays:['Week 1','Week 2','Week 3','Week 4'],
+    barVals:[620,710,780,737],
+    hbarZones:[
+      {z:'Zone F — Fish Market',  v:98},{z:'Zone C — Central Mkt',v:89},
+      {z:'Zone E — Bus Stand',    v:82},{z:'Zone B — Park Street', v:74},
+      {z:'Zone G — Hospital Rd',  v:63},{z:'Zone A — MG Road',     v:47},
+      {z:'Zone H — School Lane',  v:39},{z:'Zone D — City Hall',   v:25},
+    ],
+  },
+};
+
+const driverData = [
+  {rank:1,name:'Murugan K.',  trips:28,ontime:97,dist:142,rating:4.9,badgeCol:'#FFD700'},
+  {rank:2,name:'Bharathi N.', trips:24,ontime:95,dist:118,rating:4.8,badgeCol:'#C0C0C0'},
+  {rank:3,name:'Usha M.',     trips:22,ontime:93,dist:105,rating:4.7,badgeCol:'#CD7F32'},
+  {rank:4,name:'Selvam R.',   trips:20,ontime:90,dist:98, rating:4.5,badgeCol:'var(--muted)'},
+  {rank:5,name:'Senthil R.',  trips:18,ontime:86,dist:87, rating:4.3,badgeCol:'var(--muted)'},
+];
+
+const sensorTimeline = {
+  times:['8AM','9AM','10AM','11AM','12PM','1PM','2PM','3PM','4PM','5PM'],
+  temp:    [28,29,30,31,33,34,35,35,34,33],
+  humidity:[55,58,62,68,72,78,82,85,84,80],
+  gas:     [120,180,240,350,480,590,680,720,750,730],
+};
+
+function setRange(range, btn){
+  currentRange = range;
+  document.querySelectorAll('.an-range-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAnalytics();
+}
+
+function renderAnalytics(){
+  const d = analyticsData[currentRange];
+  renderAnKPIs(d.kpis);
+  renderD3Area(d);
+  renderD3Donut();
+  renderD3Bar(d);
+  renderD3HBar(d);
+  renderD3Line();
+  renderDriverTable();
+  renderBinFilterBtns(d);
+}
+
+/* ── Shared tooltip ── */
+function getTooltip(){
+  if(!anTooltip){
+    anTooltip = document.createElement('div');
+    anTooltip.className = 'd3-tooltip';
+    anTooltip.style.opacity = '0';
+    document.body.appendChild(anTooltip);
+  }
+  return anTooltip;
+}
+function showTip(html, event){
+  const t = getTooltip();
+  t.innerHTML = html;
+  t.style.opacity = '1';
+  t.style.left = (event.clientX + 14) + 'px';
+  t.style.top  = (event.clientY - 10) + 'px';
+}
+function hideTip(){ getTooltip().style.opacity='0'; }
+
+/* ── KPI cards ── */
+function renderAnKPIs(kpis){
+  document.getElementById('anKpiRow').innerHTML = kpis.map(k=>`
+    <div class="an-kpi">
+      <div class="an-kpi-icon">${k.icon}</div>
+      <div class="an-kpi-val" style="color:${k.col}">${k.val}</div>
+      <div class="an-kpi-label">${k.label[currentLang]||k.label.en}</div>
+      <div class="an-kpi-trend ${k.up?'trend-up':'trend-dn'}">${k.up?'↑':'↓'} ${k.trend} vs prev period</div>
+    </div>`).join('');
+}
+
+/* ── Bin filter buttons ── */
+let activeBin = 'Bin 3';
+function renderBinFilterBtns(d){
+  const wrap = document.getElementById('binFilter');
+  if(!wrap) return;
+  const bins = Object.keys(d.areaVals);
+  wrap.innerHTML = bins.map(b=>`
+    <button class="an-cf-btn ${b===activeBin?'active':''}"
+      onclick="activeBin='${b}';renderD3Area(analyticsData['${currentRange}']);
+      document.querySelectorAll('.an-cf-btn').forEach(x=>x.classList.remove('active'));
+      this.classList.add('active')">${b}</button>`).join('');
+}
+
+/* ═══ D3 AREA CHART ═══ */
+function renderD3Area(d){
+  const el = document.getElementById('d3-area');
+  if(!el||!window.d3) return;
+  el.innerHTML='';
+  const W=el.offsetWidth||500, H=200;
+  const m={top:15,right:20,bottom:30,left:38};
+  const w=W-m.left-m.right, h=H-m.top-m.bottom;
+
+  const svg = d3.select(el).append('svg')
+    .attr('width',W).attr('height',H);
+  const g = svg.append('g').attr('transform',`translate(${m.left},${m.top})`);
+
+  const vals = d.areaVals[activeBin] || d.areaVals[Object.keys(d.areaVals)[0]];
+  const data = d.areaDays.map((day,i)=>({day, val:vals[i]}));
+
+  const x = d3.scalePoint().domain(d.areaDays).range([0,w]);
+  const y = d3.scaleLinear().domain([0,100]).range([h,0]);
+
+  /* Grid */
+  g.append('g').attr('class','d3-grid')
+    .call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(''));
+
+  /* Gradient fill */
+  const col = vals[vals.length-1]>=75?'#e74c3c':vals[vals.length-1]>=40?'#f4c542':'#2ecc71';
+  const defs = svg.append('defs');
+  const grad = defs.append('linearGradient').attr('id','areaGrad').attr('x1','0').attr('x2','0').attr('y1','0').attr('y2','1');
+  grad.append('stop').attr('offset','0%').attr('stop-color',col).attr('stop-opacity',.35);
+  grad.append('stop').attr('offset','100%').attr('stop-color',col).attr('stop-opacity',.02);
+
+  /* Area */
+  const area = d3.area()
+    .x(dd=>x(dd.day)).y0(h).y1(dd=>y(dd.val))
+    .curve(d3.curveCatmullRom);
+  g.append('path').datum(data).attr('fill','url(#areaGrad)').attr('d',area);
+
+  /* Line */
+  const line = d3.line()
+    .x(dd=>x(dd.day)).y(dd=>y(dd.val))
+    .curve(d3.curveCatmullRom);
+  const path = g.append('path').datum(data)
+    .attr('fill','none').attr('stroke',col).attr('stroke-width',2.5)
+    .attr('d',line);
+  const len = path.node().getTotalLength();
+  path.attr('stroke-dasharray',len).attr('stroke-dashoffset',len)
+    .transition().duration(1000).ease(d3.easeQuadOut).attr('stroke-dashoffset',0);
+
+  /* Dots */
+  g.selectAll('.dot').data(data).enter().append('circle')
+    .attr('cx',dd=>x(dd.day)).attr('cy',dd=>y(dd.val))
+    .attr('r',0).attr('fill',col).attr('stroke','#0b1520').attr('stroke-width',2)
+    .transition().delay((_,i)=>i*100).duration(300).attr('r',4);
+
+  /* Invisible hover areas */
+  g.selectAll('.hover-dot').data(data).enter().append('circle')
+    .attr('cx',dd=>x(dd.day)).attr('cy',dd=>y(dd.val))
+    .attr('r',14).attr('fill','transparent')
+    .on('mousemove',(ev,dd)=>showTip(`<b>${activeBin}</b><br>${dd.day}: <b style="color:${col}">${dd.val}%</b>`,ev))
+    .on('mouseleave',hideTip);
+
+  /* Axes */
+  g.append('g').attr('class','d3-axis').attr('transform',`translate(0,${h})`).call(d3.axisBottom(x).tickSize(0)).select('.domain').remove();
+  g.append('g').attr('class','d3-axis').call(d3.axisLeft(y).ticks(4).tickFormat(v=>v+'%')).select('.domain').remove();
+}
+
+/* ═══ D3 DONUT ═══ */
+function renderD3Donut(){
+  const el = document.getElementById('d3-donut');
+  if(!el||!window.d3) return;
+  el.innerHTML='';
+  const lo=binData.filter(b=>S(b.level)==='low').length;
+  const me=binData.filter(b=>S(b.level)==='medium').length;
+  const fu=binData.filter(b=>S(b.level)==='full').length;
+  const W=el.offsetWidth||260, H=200, r=Math.min(W,H)/2-20;
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H);
+  const g=svg.append('g').attr('transform',`translate(${W/2},${H/2})`);
+  const pie=d3.pie().sort(null).value(d=>d.v);
+  const arc=d3.arc().innerRadius(r*.6).outerRadius(r);
+  const arcHov=d3.arc().innerRadius(r*.6).outerRadius(r+6);
+  const cols=['#e74c3c','#f4c542','#2ecc71'];
+  const lbls=[currentLang==='ta'?'நிரம்பியது':'Full',currentLang==='ta'?'பாதி':'Half',currentLang==='ta'?'காலி':'Empty'];
+  const pieData=pie([{v:fu,l:lbls[0],c:cols[0]},{v:me,l:lbls[1],c:cols[1]},{v:lo,l:lbls[2],c:cols[2]}]);
+
+  g.selectAll('path').data(pieData).enter().append('path')
+    .attr('fill',d=>d.data.c).attr('stroke','#0b1520').attr('stroke-width',2)
+    .attr('d',arc)
+    .transition().duration(800).delay((_,i)=>i*150)
+    .attrTween('d',function(d){
+      const i=d3.interpolate({startAngle:d.startAngle,endAngle:d.startAngle},d);
+      return t=>arc(i(t));
+    });
+
+  /* hover */
+  g.selectAll('path')
+    .on('mousemove',(ev,d)=>showTip(`${d.data.l}: <b>${d.data.v} bins</b>`,ev))
+    .on('mouseleave',hideTip)
+    .on('mouseover',function(ev,d){d3.select(this).attr('d',arcHov(d));})
+    .on('mouseout',function(ev,d){d3.select(this).attr('d',arc(d));});
+
+  /* centre label */
+  g.append('text').attr('text-anchor','middle').attr('dy','0.3em')
+    .attr('fill','#e8f0fe').attr('font-size','22').attr('font-weight','900')
+    .attr('font-family','Space Grotesk, sans-serif').text(binData.length);
+  g.append('text').attr('text-anchor','middle').attr('dy','1.4em')
+    .attr('fill','#6b8aaa').attr('font-size','10').attr('font-weight','700')
+    .text(currentLang==='ta'?'தொட்டிகள்':'BINS');
+
+  /* legend */
+  const legG = svg.append('g').attr('transform',`translate(${W-90},${H/2-30})`);
+  pieData.forEach((d,i)=>{
+    legG.append('circle').attr('cx',8).attr('cy',i*20).attr('r',6).attr('fill',d.data.c);
+    legG.append('text').attr('x',18).attr('y',i*20+4)
+      .attr('fill','#7a9bb5').attr('font-size','11').attr('font-family','Nunito,sans-serif')
+      .text(`${d.data.l} (${d.data.v})`);
+  });
+}
+
+/* ═══ D3 BAR CHART ═══ */
+function renderD3Bar(d){
+  const el=document.getElementById('d3-bar');
+  if(!el||!window.d3) return;
+  el.innerHTML='';
+  const W=el.offsetWidth||400, H=180;
+  const m={top:15,right:15,bottom:30,left:40};
+  const w=W-m.left-m.right, h=H-m.top-m.bottom;
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H);
+  const g=svg.append('g').attr('transform',`translate(${m.left},${m.top})`);
+
+  const data=d.barDays.map((day,i)=>({day,val:d.barVals[i]}));
+  const x=d3.scaleBand().domain(d.barDays).range([0,w]).padding(.28);
+  const y=d3.scaleLinear().domain([0,d3.max(d.barVals)*1.15]).range([h,0]);
+
+  g.append('g').attr('class','d3-grid')
+    .call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(''));
+
+  const col=v=>v>100?'var(--red)':v>60?'var(--yellow)':'var(--blue)';
+  g.selectAll('rect').data(data).enter().append('rect')
+    .attr('x',dd=>x(dd.day)).attr('width',x.bandwidth())
+    .attr('y',h).attr('height',0).attr('rx',4)
+    .attr('fill',dd=>col(dd.val))
+    .transition().duration(700).delay((_,i)=>i*80)
+    .attr('y',dd=>y(dd.val)).attr('height',dd=>h-y(dd.val));
+
+  g.selectAll('.bar-label').data(data).enter().append('text')
+    .attr('x',dd=>x(dd.day)+x.bandwidth()/2).attr('y',dd=>y(dd.val)-4)
+    .attr('text-anchor','middle').attr('fill','#7a9bb5').attr('font-size','10')
+    .attr('font-family','Nunito,sans-serif').attr('font-weight','700').text(dd=>dd.val);
+
+  /* invisible hover */
+  g.selectAll('.bar-hover').data(data).enter().append('rect')
+    .attr('x',dd=>x(dd.day)).attr('width',x.bandwidth())
+    .attr('y',0).attr('height',h).attr('fill','transparent')
+    .on('mousemove',(ev,dd)=>showTip(`${dd.day}: <b style="color:${col(dd.val)}">${dd.val} collections</b>`,ev))
+    .on('mouseleave',hideTip);
+
+  g.append('g').attr('class','d3-axis').attr('transform',`translate(0,${h})`).call(d3.axisBottom(x).tickSize(0)).select('.domain').remove();
+  g.append('g').attr('class','d3-axis').call(d3.axisLeft(y).ticks(4)).select('.domain').remove();
+}
+
+/* ═══ D3 HORIZONTAL BAR ═══ */
+function renderD3HBar(d){
+  const el=document.getElementById('d3-hbar');
+  if(!el||!window.d3) return;
+  el.innerHTML='';
+  const W=el.offsetWidth||400, H=180;
+  const m={top:5,right:50,bottom:10,left:130};
+  const w=W-m.left-m.right, h=H-m.top-m.bottom;
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H);
+  const g=svg.append('g').attr('transform',`translate(${m.left},${m.top})`);
+
+  const data=[...d.hbarZones].slice(0,6);
+  const y=d3.scaleBand().domain(data.map(dd=>dd.z)).range([0,h]).padding(.25);
+  const x=d3.scaleLinear().domain([0,100]).range([0,w]);
+  const col=v=>v>=75?'var(--red)':v>=50?'var(--yellow)':'var(--green)';
+
+  /* bg track */
+  g.selectAll('.bg-rect').data(data).enter().append('rect')
+    .attr('y',dd=>y(dd.z)).attr('height',y.bandwidth())
+    .attr('x',0).attr('width',w).attr('rx',4)
+    .attr('fill','rgba(255,255,255,.05)');
+
+  /* bars */
+  g.selectAll('rect.bar').data(data).enter().append('rect').attr('class','bar')
+    .attr('y',dd=>y(dd.z)).attr('height',y.bandwidth())
+    .attr('x',0).attr('width',0).attr('rx',4).attr('fill',dd=>col(dd.v))
+    .transition().duration(800).delay((_,i)=>i*80)
+    .attr('width',dd=>x(dd.v));
+
+  /* value labels */
+  g.selectAll('.val-lbl').data(data).enter().append('text')
+    .attr('x',dd=>x(dd.v)+5).attr('y',dd=>y(dd.z)+y.bandwidth()/2+4)
+    .attr('fill','#7a9bb5').attr('font-size','11').attr('font-weight','700')
+    .attr('font-family','Nunito,sans-serif').text(dd=>dd.v+'%');
+
+  /* hover */
+  g.selectAll('.hover-rect').data(data).enter().append('rect')
+    .attr('y',dd=>y(dd.z)).attr('height',y.bandwidth())
+    .attr('x',0).attr('width',w).attr('fill','transparent')
+    .on('mousemove',(ev,dd)=>showTip(`${dd.z}: <b style="color:${col(dd.v)}">${dd.v}%</b>`,ev))
+    .on('mouseleave',hideTip);
+
+  /* y axis labels */
+  g.append('g').attr('class','d3-axis')
+    .call(d3.axisLeft(y).tickSize(0))
+    .selectAll('text').attr('fill','#7a9bb5').attr('font-size','11');
+  g.select('.d3-axis .domain').remove();
+}
+
+/* ═══ D3 MULTI-LINE CHART ═══ */
+function renderD3Line(){
+  const el=document.getElementById('d3-line');
+  if(!el||!window.d3) return;
+  el.innerHTML='';
+  const W=el.offsetWidth||700, H=200;
+  const m={top:15,right:20,bottom:30,left:42};
+  const w=W-m.left-m.right, h=H-m.top-m.bottom;
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H);
+  const g=svg.append('g').attr('transform',`translate(${m.left},${m.top})`);
+
+  const series=[
+    {key:'temp',     col:'#fb923c', label:'Temp (°C)',    data:sensorTimeline.temp},
+    {key:'humidity', col:'#4fc3f7', label:'Humidity (%)', data:sensorTimeline.humidity},
+    {key:'gas',      col:'#a78bfa', label:'Gas (ppm/10)', data:sensorTimeline.gas.map(v=>v/10)},
+  ];
+
+  const x=d3.scalePoint().domain(sensorTimeline.times).range([0,w]);
+  const y=d3.scaleLinear().domain([0,100]).range([h,0]);
+
+  g.append('g').attr('class','d3-grid')
+    .call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(''));
+
+  series.forEach(s=>{
+    const lineData=sensorTimeline.times.map((t,i)=>({t,v:s.data[i]}));
+    const lineGen=d3.line().x(d=>x(d.t)).y(d=>y(d.v)).curve(d3.curveCatmullRom);
+    const path=g.append('path').datum(lineData)
+      .attr('fill','none').attr('stroke',s.col).attr('stroke-width',2)
+      .attr('d',lineGen);
+    const len=path.node().getTotalLength();
+    path.attr('stroke-dasharray',len).attr('stroke-dashoffset',len)
+      .transition().duration(1200).ease(d3.easeQuadOut).attr('stroke-dashoffset',0);
+
+    g.selectAll(`.dot-${s.key}`).data(lineData).enter().append('circle')
+      .attr('cx',d=>x(d.t)).attr('cy',d=>y(d.v))
+      .attr('r',3).attr('fill',s.col)
+      .on('mousemove',(ev,d)=>showTip(`${s.label}: <b style="color:${s.col}">${d.v.toFixed(1)}</b><br>Time: ${d.t}`,ev))
+      .on('mouseleave',hideTip);
+  });
+
+  g.append('g').attr('class','d3-axis').attr('transform',`translate(0,${h})`).call(d3.axisBottom(x).tickSize(0)).select('.domain').remove();
+  g.append('g').attr('class','d3-axis').call(d3.axisLeft(y).ticks(4)).select('.domain').remove();
+
+  /* Legend */
+  const leg=document.getElementById('lineLegend');
+  if(leg) leg.innerHTML=series.map(s=>`
+    <div class="an-ll-item">
+      <div class="an-ll-dot" style="background:${s.col}"></div>${s.label}
+    </div>`).join('');
+}
+
+/* ═══ DRIVER TABLE ═══ */
+function renderDriverTable(){
+  const tbl=document.getElementById('driverTable');
+  if(!tbl) return;
+  const hdr=currentLang==='ta'
+    ?['#','ஓட்டுநர்','பயணங்கள்','சரியான நேரம்','தூரம்','மதிப்பீடு','செயல்திறன்']
+    :['#','Driver','Trips','On Time','Distance','Rating','Performance'];
+  tbl.innerHTML=`
+    <thead><tr>${hdr.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${driverData.map((d,i)=>`
+      <tr class="${selectedDriverRow===i?'selected':''}" onclick="selectDriverRow(${i},this)">
+        <td><div class="rank-badge" style="background:${d.badgeCol}22;color:${d.badgeCol};border:1px solid ${d.badgeCol}44">${d.rank}</div></td>
+        <td style="font-weight:800">${d.name}</td>
+        <td style="color:var(--blue)">${d.trips}</td>
+        <td style="color:${d.ontime>=95?'var(--green)':d.ontime>=90?'var(--yellow)':'var(--red)'}">${d.ontime}%</td>
+        <td style="color:var(--muted)">${d.dist} km</td>
+        <td style="color:var(--yellow)">⭐ ${d.rating}</td>
+        <td style="min-width:130px">
+          <div class="perf-bar-wrap">
+            <div class="perf-bar-track">
+              <div class="perf-bar-fill" style="width:${d.ontime}%;background:${d.ontime>=95?'var(--green)':d.ontime>=90?'var(--yellow)':'var(--red)'}"></div>
+            </div>
+            <span style="font-size:.7rem;color:var(--muted)">${d.ontime}%</span>
+          </div>
+        </td>
+      </tr>`).join('')}
+    </tbody>`;
+}
+
+function selectDriverRow(idx, row){
+  selectedDriverRow = selectedDriverRow===idx ? null : idx;
+  document.querySelectorAll('#driverTable tbody tr').forEach((r,i)=>{
+    r.classList.toggle('selected', i===selectedDriverRow);
+  });
+  if(selectedDriverRow!==null){
+    const d=driverData[idx];
+    showToast(`👷 ${d.name} — ${d.trips} trips · ${d.ontime}% on-time · ${d.dist}km`);
+  }
+}
+
+/* ═══ CSV EXPORT ═══ */
+function exportCSV(){
+  const rows=[['Bin ID','Level %','Priority','Score','Prediction','Temp °C','Humidity %','Gas ppm','Battery %','Location']];
+  binData.forEach(b=>{
+    rows.push([b.bin_id,b.level,b.priority,b.priorityScore,b.prediction,b.temp,b.humidity,b.gas,b.battery,b.location]);
+  });
+  const csv=rows.map(r=>r.join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`smartbin_data_${currentRange}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast('📥 CSV exported successfully!');
+}
+
+/* ═══════════════════════════════════════════
+   🧭 ROUTE OPTIMIZER — FLEET ENGINE v2
+═══════════════════════════════════════════ */
+
+function haversineKm(lat1,lon1,lat2,lon2){
+  const R=6371,toRad=d=>d*Math.PI/180;
+  const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+const stopColors={
+  CRITICAL:{bg:'#e74c3c',light:'rgba(231,76,60,.2)',border:'rgba(231,76,60,.5)'},
+  HIGH:    {bg:'#f4c542',light:'rgba(244,197,66,.18)',border:'rgba(244,197,66,.4)'},
+  MEDIUM:  {bg:'#4fc3f7',light:'rgba(79,195,247,.15)',border:'rgba(79,195,247,.35)'},
+  LOW:     {bg:'#2ecc71',light:'rgba(46,204,113,.15)',border:'rgba(46,204,113,.35)'},
+};
+
+const truckColors=['#a78bfa','#4fc3f7','#2ecc71','#fb923c'];
+let fleetResults = [];   // stores result per truck
+let selectedTruckCard = null;
+let currentRouteView = 'opt';
+
+/* ── Main: optimise ALL trucks at once ── */
+function runAllFleetRoutes(){
+  const btn=document.getElementById('optimizeAllBtn');
+  btn.classList.add('loading'); btn.innerHTML='⏳ Optimizing fleet…';
+
+  setTimeout(()=>{
+    const THRESHOLD=60;
+    const activeTrucks=truckData.filter(t=>t.status!=='done');
+
+    /* All needy bins */
+    const allNeedy=binData
+      .filter(b=>b.level>=THRESHOLD)
+      .map(b=>({
+        bin_id:b.bin_id,lat:b.latDec,lng:b.lngDec,
+        level:b.level,priority:b.priority,
+        priority_score:b.priorityScore,location:b.location,
+      }));
+
+    /* Assign each needy bin to nearest active truck */
+    const assignments={};
+    activeTrucks.forEach(t=>assignments[t.id]=[]);
+
+    allNeedy.forEach(bin=>{
+      let nearestTruck=null,minD=Infinity;
+      activeTrucks.forEach(t=>{
+        const d=haversineKm(t.latDec,t.lngDec,bin.lat,bin.lng);
+        if(d<minD){minD=d;nearestTruck=t;}
+      });
+      if(nearestTruck) assignments[nearestTruck.id].push(bin);
+    });
+
+    /* Run optimizer per truck */
+    fleetResults=truckData.map((truck,ti)=>{
+      const myBins=assignments[truck.id]||[];
+      if(!myBins.length||truck.status==='done'){
+        return {truck,route:[],total_km:0,est_total_minutes:0,stops:0,
+                saved_km:0,unopt_km:0,color:truckColors[ti%4],noBins:true};
+      }
+      const res=optimizeRouteJS(truck,myBins);
+      return {...res,truck,color:truckColors[ti%4],noBins:false};
+    });
+
+    renderFleetResults(fleetResults,allNeedy);
+    btn.classList.remove('loading'); btn.innerHTML='⚡ Optimize All Trucks';
+    showToast(`🧭 Fleet optimized! ${allNeedy.length} bins assigned across ${activeTrucks.length} trucks`);
+  },900);
+}
+
+/* ── Optimizer core (same weighted NN) ── */
+function optimizeRouteJS(truck,bins){
+  const priorityOrder={CRITICAL:0,HIGH:1,MEDIUM:2,LOW:3};
+  const sorted=[...bins].sort((a,b)=>{
+    const po=priorityOrder[a.priority]-priorityOrder[b.priority];
+    return po!==0?po:b.priority_score-a.priority_score;
+  });
+  let visited=[],remaining=[...sorted];
+  let curLat=truck.latDec,curLng=truck.lngDec,totalKm=0;
+  while(remaining.length){
+    let best=null,bestW=Infinity,bestD=0;
+    for(const b of remaining){
+      const d=haversineKm(curLat,curLng,b.lat,b.lng);
+      const w=d/(1+(b.priority_score||1)/30);
+      if(w<bestW){bestW=w;best=b;bestD=d;}
+    }
+    totalKm+=bestD;
+    visited.push({...best,stop_number:visited.length+1,
+      distance_from_prev_km:+bestD.toFixed(2),
+      eta_minutes:Math.round((bestD/30)*60)});
+    curLat=best.lat;curLng=best.lng;
+    remaining=remaining.filter(b=>b.bin_id!==best.bin_id);
+  }
+  let cum=0;
+  visited.forEach(s=>{cum+=s.eta_minutes;s.cumulative_eta_min=cum;});
+
+  /* Unoptimised — use ORIGINAL unsorted order (bin_id alphabetical) to simulate naive route */
+  const naiveOrder=[...bins].sort((a,b)=>a.bin_id.localeCompare(b.bin_id));
+  let unoptKm=0,uLat=truck.latDec,uLng=truck.lngDec;
+  naiveOrder.forEach(b=>{
+    unoptKm+=haversineKm(uLat,uLng,b.lat,b.lng);
+    uLat=b.lat;uLng=b.lng;
+  });
+
+  return{
+    route:visited,
+    total_km:+totalKm.toFixed(2),
+    stops:visited.length,
+    est_total_minutes:cum,
+    saved_km:+(unoptKm-totalKm).toFixed(2),
+    unopt_km:+unoptKm.toFixed(2)
+  };
+}
+
+/* ── Render all fleet results ── */
+function renderFleetResults(results,allNeedy){
+  /* ── Fleet KPIs ── */
+  const active=results.filter(r=>!r.noBins);
+  const totalDist=active.reduce((s,r)=>s+r.total_km,0).toFixed(1);
+  const totalTime=active.reduce((s,r)=>s+r.est_total_minutes,0);
+  const totalSaved=active.reduce((s,r)=>s+r.saved_km,0).toFixed(1);
+  document.getElementById('fk-needy').textContent    = allNeedy.length;
+  document.getElementById('fk-active').textContent   = truckData.filter(t=>t.status!=='done').length;
+  document.getElementById('fk-totaldist').textContent= totalDist+' km';
+  document.getElementById('fk-totaltime').textContent= totalTime+' min';
+  document.getElementById('fk-saved').textContent    = totalSaved>0?'+'+totalSaved+' km':'—';
+
+  /* ── Per-truck selector cards (Col 1) ── */
+  const list=document.getElementById('routeCardsList');
+  list.innerHTML='';
+  results.forEach((r,i)=>{
+    const truck=r.truck;
+    const sc=stConf[truck.status]||stConf.idle;
+    const progress=r.stops>0?Math.round((r.stops/Math.max(allNeedy.length,1))*100):0;
+    const card=document.createElement('div');
+    card.className=`rtruck-card${r.noBins?' no-bins':''}`;
+    card.style.animationDelay=(i*.08)+'s';
+    card.style.borderLeftColor=r.color;
+    card.onclick=()=>selectFleetTruck(r,card);
+    card.innerHTML=`
+      <div class="rtc-top">
+        <div class="rtc-avatar" style="background:${r.color}22;border:1px solid ${r.color}44">🚛</div>
+        <div class="rtc-info">
+          <div class="rtc-id">${truck.id}</div>
+          <div class="rtc-driver">👷 ${truck.driver}</div>
+        </div>
+        <div class="rtc-badge badge-${truck.status}">${sc.icon} ${r.noBins?'No bins':sc.label}</div>
+      </div>
+      ${r.noBins
+        ? `<div style="font-size:.68rem;color:var(--muted);text-align:center;padding:4px 0">No needy bins nearby</div>`
+        : `<div class="rtc-stats">
+            <div class="rtc-stat"><div class="rtc-stat-val" style="color:${r.color}">${r.stops}</div><div class="rtc-stat-lbl">Stops</div></div>
+            <div class="rtc-stat"><div class="rtc-stat-val" style="color:var(--blue)">${r.total_km}km</div><div class="rtc-stat-lbl">Dist.</div></div>
+            <div class="rtc-stat"><div class="rtc-stat-val" style="color:var(--green)">${r.est_total_minutes}m</div><div class="rtc-stat-lbl">ETA</div></div>
+           </div>
+           <div class="rtc-progress-label">
+             <span style="color:${r.color}">${r.stops} bins assigned</span>
+             <span>${progress}%</span>
+           </div>
+           <div class="rtc-progress-track">
+             <div class="rtc-progress-fill" data-w="${progress}" style="width:0%;background:${r.color}"></div>
+           </div>`}`;
+    list.appendChild(card);
+  });
+  setTimeout(()=>{
+    list.querySelectorAll('.rtc-progress-fill').forEach(el=>el.style.width=el.dataset.w+'%');
+  },200);
+
+  /* ── Route Summary Table (Col 3) ── */
+  const tableWrap=document.getElementById('routeSummaryTable');
+  tableWrap.innerHTML='';
+  const table=document.createElement('table');
+  table.className='rs-table';
+  table.innerHTML=`<thead><tr>
+    <th>#</th><th>Bin</th><th>Priority</th><th>Fill</th><th>Dist</th><th>+ETA</th>
+  </tr></thead><tbody id="rsTableBody"></tbody>`;
+  tableWrap.appendChild(table);
+  const tbody=document.getElementById('rsTableBody');
+  results.filter(r=>!r.noBins).forEach(r=>{
+    /* Truck section header */
+    const hdr=document.createElement('tr');
+    hdr.className='rs-section-head';
+    hdr.innerHTML=`<td colspan="6">🚛 ${r.truck.id} — ${r.truck.driver} · ${r.total_km}km · ${r.est_total_minutes}min</td>`;
+    tbody.appendChild(hdr);
+    /* Stops */
+    r.route.forEach(stop=>{
+      const sc=stopColors[stop.priority]||stopColors.LOW;
+      const fillCol=stop.level>=75?'var(--red)':stop.level>=40?'var(--yellow)':'var(--green)';
+      const tr=document.createElement('tr');
+      tr.style.cursor='pointer';
+      tr.onclick=()=>focusStopOnMap(stop.lat,stop.lng,stop.bin_id);
+      tr.innerHTML=`
+        <td><div class="rs-stop-num" style="background:${sc.light};color:${sc.bg};border:1px solid ${sc.border}">${stop.stop_number}</div></td>
+        <td style="font-weight:800">${stop.bin_id}</td>
+        <td><div class="rs-priority ${stop.priority}">${stop.priority}</div></td>
+        <td>
+          <div style="font-size:.76rem;font-weight:800;color:${fillCol}">${stop.level}%</div>
+          <div class="rs-fill-mini"><div class="rs-fill-mini-inner" style="width:${stop.level}%;background:${fillCol}"></div></div>
+        </td>
+        <td style="color:var(--muted)">${stop.distance_from_prev_km}km</td>
+        <td style="color:var(--blue)">+${stop.eta_minutes}m</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+
+  /* ── Numbered stop markers bar ── */
+  const firstActive=results.find(r=>!r.noBins);
+  if(firstActive) renderMarkersBar(firstActive);
+
+  /* ── Auto-select first active truck (highlights it) ── */
+  if(firstActive){
+    const firstCard=list.querySelector('.rtruck-card:not(.no-bins)');
+    if(firstCard) firstCard.classList.add('selected');
+    selectedTruckCard=firstActive;
+    renderMarkersBar(firstActive);
+    document.getElementById('routeMapLabel').textContent=
+      `🗺️ All ${results.filter(r=>!r.noBins).length} trucks shown — click a card to highlight`;
+  }
+
+  /* ── Draw ALL trucks on map simultaneously ── */
+  setTimeout(()=>{
+    showAllTrucksOnMap(results);
+    /* after drawing all, highlight the first active one */
+    if(firstActive) showFleetMap(firstActive.truck, firstActive.route, firstActive.color);
+  }, 200);
+
+  /* ── Comparison table ── */
+  // Removed per user request
+}
+
+/* ── Numbered markers bar ── */
+function renderMarkersBar(r){
+  const bar=document.getElementById('rvMarkersBar');
+  const ml =document.getElementById('rvMarkersList');
+  if(!bar||!ml) return;
+  bar.style.display='flex';
+  ml.innerHTML=r.route.map(stop=>{
+    const sc=stopColors[stop.priority]||stopColors.LOW;
+    return `<div class="rv-marker-pill"
+      style="background:${sc.light};color:${sc.bg};border-color:${sc.border}"
+      onclick="focusStopOnMap(${stop.lat},${stop.lng},'${stop.bin_id}')"
+      title="${stop.bin_id} — ${stop.level}% — ${stop.priority}">
+      ${stop.stop_number}️⃣ ${stop.bin_id}
+    </div>`;
+  }).join('');
+}
+
+/* ── Clean comparison TABLE (not cards) ── */
+function renderComparisonTable(activeResults){
+  const wrap=document.getElementById('rvComparison');
+  const tbl =document.getElementById('rvCompTable');
+  if(!wrap||!tbl||!activeResults.length){wrap&&(wrap.style.display='none');return;}
+  wrap.style.display='block';
+  tbl.innerHTML=`
+    <thead><tr>
+      <th>Truck</th><th>Driver</th><th>Stops</th>
+      <th>Optimized km</th><th>Unoptimized km</th><th>km Saved</th>
+      <th>Time Saved</th><th>% Faster</th>
+    </tr></thead>
+    <tbody>${activeResults.map(r=>{
+      const saved=Math.max(0,r.saved_km);
+      const timeSaved=Math.round(saved/30*60);
+      const pct=r.unopt_km>0?Math.round((saved/r.unopt_km)*100):0;
+      return `<tr>
+        <td style="font-family:'Space Grotesk',sans-serif;font-weight:700;color:${r.color}">${r.truck.id}</td>
+        <td>${r.truck.driver}</td>
+        <td style="color:var(--blue);font-weight:800">${r.stops}</td>
+        <td><span class="opt-val">${r.total_km} km</span></td>
+        <td><span class="unopt-val">${r.unopt_km} km</span></td>
+        <td>${saved>0?`<span class="opt-val">-${saved} km</span>`:'<span style="color:var(--muted)">—</span>'}</td>
+        <td>${timeSaved>0?`<span class="opt-val">${timeSaved} min</span>`:'<span style="color:var(--muted)">—</span>'}</td>
+        <td>${pct>0?`<span class="saving-pill">${pct}% faster</span>`:'<span style="color:var(--muted)">—</span>'}</td>
+      </tr>`;
+    }).join('')}</tbody>`;
+}
+
+/* ── Select truck card → highlight that truck's route on map ── */
+function selectFleetTruck(r,cardEl){
+  document.querySelectorAll('.rtruck-card').forEach(c=>c.classList.remove('selected'));
+  if(cardEl) cardEl.classList.add('selected');
+  selectedTruckCard=r;
+
+  if(r.noBins||!r.route.length){
+    document.getElementById('routeMapLabel').textContent=
+      `🗺️ ${r.truck.id} — No bins assigned`;
+    document.getElementById('rvMarkersBar').style.display='none';
+    /* just reset all trucks to full opacity */
+    Object.values(truckLayerMap).forEach(({line,layers})=>{
+      line.setStyle({opacity:.8,weight:4});
+      layers.forEach(l=>{ if(l.setOpacity) l.setOpacity(1); });
+    });
+    return;
+  }
+
+  document.getElementById('routeMapLabel').textContent=
+    `🗺️ ${r.truck.id} — ${r.truck.driver} · ${r.stops} stops · ${r.total_km}km · ${r.est_total_minutes}min`;
+
+  renderMarkersBar(r);
+  /* highlight this truck, dim others */
+  showFleetMap(r.truck, r.route, r.color);
+}
+
+/* ═══════════════════════════════════════════
+   🗺️ LEAFLET FLEET MAP — ALL trucks at once
+═══════════════════════════════════════════ */
+let leafletMap     = null;
+let leafletLayers  = [];
+let truckLayerMap  = {};   // truckId → {line, markers[]}
+let focusedTruckId = null;
+
+function initLeafletMap(){
+  const container = document.getElementById('routeLeafletMap');
+  if(!container||!window.L) return;
+  if(leafletMap){ leafletMap.remove(); leafletMap=null; }
+  leafletMap = L.map('routeLeafletMap',{zoomControl:true,attributionControl:true});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap contributors', maxZoom:19
+  }).addTo(leafletMap);
+}
+
+/* Draw ALL active trucks on one map */
+function showAllTrucksOnMap(results){
+  if(!window.L){ showToast('⚠️ Map library loading…'); return; }
+  if(!leafletMap) initLeafletMap();
+
+  /* clear previous layers */
+  leafletLayers.forEach(l=>l.remove());
+  leafletLayers=[];
+  truckLayerMap={};
+
+  /* hide overlay */
+  const overlay=document.getElementById('routeMapOverlay');
+  overlay.style.opacity='0';
+  setTimeout(()=>overlay.style.pointerEvents='none',400);
+
+  const allBounds=[];
+  const activeResults=results.filter(r=>!r.noBins&&r.route.length);
+
+  activeResults.forEach(r=>{
+    const truck=r.truck;
+    const col  =r.color;
+    const stops=r.route;
+    const truckLayers=[];
+
+    /* polyline */
+    const pts=[[truck.latDec,truck.lngDec],...stops.map(s=>[s.lat,s.lng])];
+    pts.forEach(p=>allBounds.push(p));
+
+    const line=L.polyline(pts,{
+      color:col, weight:4, opacity:.8, lineJoin:'round'
+    }).addTo(leafletMap);
+    truckLayers.push(line);
+    leafletLayers.push(line);
+
+    /* truck start icon */
+    const truckIcon=L.divIcon({
+      html:`<div style="width:32px;height:32px;border-radius:50%;background:${col};
+        border:3px solid #fff;display:flex;align-items:center;justify-content:center;
+        font-size:15px;box-shadow:0 3px 10px rgba(0,0,0,.45)">🚛</div>`,
+      className:'',iconSize:[32,32],iconAnchor:[16,16]
+    });
+    const tm=L.marker([truck.latDec,truck.lngDec],{icon:truckIcon})
+      .addTo(leafletMap)
+      .bindPopup(`<b style="font-family:sans-serif">${truck.id}</b><br>👷 ${truck.driver}<br>
+        <span style="color:${col}">● ${stops.length} stops · ${r.total_km}km · ${r.est_total_minutes}min</span>`);
+    truckLayers.push(tm);
+    leafletLayers.push(tm);
+
+    /* numbered stop markers */
+    stops.forEach(stop=>{
+      const sc=stopColors[stop.priority]||stopColors.LOW;
+      const fillC=stop.level>=75?'#e74c3c':stop.level>=40?'#f4c542':'#2ecc71';
+      const numIcon=L.divIcon({
+        html:`<div style="width:28px;height:28px;border-radius:50%;background:${col};
+          border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;
+          font-size:12px;font-weight:900;color:#fff;
+          box-shadow:0 3px 8px rgba(0,0,0,.4);font-family:'Space Grotesk',sans-serif">${stop.stop_number}</div>`,
+        className:'',iconSize:[28,28],iconAnchor:[14,14]
+      });
+      const m=L.marker([stop.lat,stop.lng],{icon:numIcon})
+        .addTo(leafletMap)
+        .bindPopup(`<div style="font-family:sans-serif;min-width:170px">
+          <div style="font-weight:800;font-size:13px;margin-bottom:3px">
+            ${truck.id} — Stop ${stop.stop_number} — ${stop.bin_id}
+          </div>
+          <div style="font-size:11px;color:#555;margin-bottom:2px">📍 ${stop.location}</div>
+          <div style="font-size:11px;margin-bottom:2px">
+            <span style="color:${fillC};font-weight:800">${stop.level}% full</span>
+            &nbsp;·&nbsp;<span style="color:${sc.bg};font-weight:700">${stop.priority}</span>
+          </div>
+          <div style="font-size:11px;color:#555">
+            📏 ${stop.distance_from_prev_km}km · ⏱️ +${stop.eta_minutes}min
+          </div>
+        </div>`);
+      truckLayers.push(m);
+      leafletLayers.push(m);
+    });
+
+    truckLayerMap[truck.id]={line,layers:truckLayers};
+  });
+
+  /* fit all bounds */
+  if(allBounds.length) leafletMap.fitBounds(L.latLngBounds(allBounds).pad(0.12));
+}
+
+/* Clicking a truck card → highlight that truck, dim others */
+function showFleetMap(truck, stops, col){
+  if(!leafletMap||!Object.keys(truckLayerMap).length) return;
+  focusedTruckId = truck.id;
+
+  Object.entries(truckLayerMap).forEach(([id,{line,layers}])=>{
+    if(id===truck.id){
+      /* highlight: full opacity, thicker line */
+      line.setStyle({opacity:1, weight:6});
+      layers.forEach(l=>{ if(l.setOpacity) l.setOpacity(1); });
+    } else {
+      /* dim others */
+      line.setStyle({opacity:0.18, weight:2});
+      layers.forEach(l=>{ if(l.setOpacity) l.setOpacity(0.25); });
+    }
+  });
+
+  /* pan to this truck's route */
+  if(stops&&stops.length){
+    const pts=[[truck.latDec,truck.lngDec],...stops.map(s=>[s.lat,s.lng])];
+    leafletMap.fitBounds(L.latLngBounds(pts).pad(0.18),{animate:true,duration:0.6});
+  }
+}
+
+function focusStopOnMap(lat,lng,binId){
+  if(!leafletMap){ showToast(`📍 ${binId} — optimize first`); return; }
+  leafletMap.setView([lat,lng],16,{animate:true});
+  leafletLayers.forEach(l=>{
+    if(l.getLatLng){
+      const ll=l.getLatLng();
+      if(Math.abs(ll.lat-lat)<0.0001&&Math.abs(ll.lng-lng)<0.0001) l.openPopup();
+    }
+  });
+  showToast(`📍 Focused on ${binId}`);
+}
+
+/* ── Optimized vs Unoptimized comparison ── */
+function renderComparison(activeResults){
+  const strip=document.getElementById('routeComparison');
+  const grid=document.getElementById('rcGrid');
+  if(!activeResults.length){strip.style.display='none';return;}
+  strip.style.display='block';
+  grid.innerHTML=activeResults.map(r=>{
+    const saved=r.saved_km>0?r.saved_km:0;
+    const timeSaved=Math.round(saved/30*60);
+    const pct=r.unopt_km>0?Math.round((saved/r.unopt_km)*100):0;
+    return `<div class="rc-card">
+      <div class="rc-card-title">🚛 ${r.truck.id} — ${r.truck.driver}</div>
+      <div class="rc-row">
+        <div class="rc-label">📏 Distance</div>
+        <div class="rc-vals">
+          <span class="rc-unopt">${r.unopt_km} km</span>
+          <span class="rc-opt">${r.total_km} km</span>
+          ${saved>0?`<span class="rc-saving">-${saved}km</span>`:''}
+        </div>
+      </div>
+      <div class="rc-row">
+        <div class="rc-label">⏱️ Time Saved</div>
+        <div class="rc-vals">
+          <span class="rc-opt" style="color:var(--green)">${timeSaved>0?timeSaved+' min':'—'}</span>
+          ${pct>0?`<span class="rc-saving">${pct}% faster</span>`:''}
+        </div>
+      </div>
+      <div class="rc-row">
+        <div class="rc-label">🗑️ Stops</div>
+        <div class="rc-vals"><span class="rc-opt" style="color:var(--blue)">${r.stops} bins</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showRouteView(view,btn){
+  currentRouteView=view;
+  document.querySelectorAll('.rvb').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(selectedTruckCard&&!selectedTruckCard.noBins){
+    showFleetMap(selectedTruckCard.truck,selectedTruckCard.route,selectedTruckCard.color);
+  }
+}
+
+/* backward compat stubs */
+function runRouteOptimizer(){ runAllFleetRoutes(); }
+function renderRouteResult(){}
+function showRouteOnMap(){}
+function renderComparison(){}
+
+let autoRefreshInterval = null;
+let countdownTimer      = null;
+let refreshSeconds      = 30;
+const REFRESH_INTERVAL  = 30;
+
+function startAutoRefresh(){
+  clearInterval(autoRefreshInterval);
+  clearInterval(countdownTimer);
+  refreshSeconds = REFRESH_INTERVAL;
+
+  /* Countdown ring + text */
+  const circ   = 50.27; // 2π×8
+  const rrFill = document.getElementById('rrFill');
+  const rLabel = document.getElementById('refreshCountdown');
+
+  countdownTimer = setInterval(()=>{
+    refreshSeconds--;
+    const pct    = refreshSeconds / REFRESH_INTERVAL;
+    const offset = circ * (1 - pct);
+    if(rrFill) rrFill.style.strokeDashoffset = offset;
+    if(rLabel) rLabel.textContent = currentLang==='ta'
+      ? `${refreshSeconds}வி புதுப்பி`
+      : `${refreshSeconds}s refresh`;
+    if(refreshSeconds <= 0) refreshSeconds = REFRESH_INTERVAL;
+  }, 1000);
+
+  /* Actual refresh every 30s */
+  autoRefreshInterval = setInterval(()=>{
+    /* Simulate new sensor readings — in production replace with fetch() from your API */
+    binData.forEach(b=>{
+      const delta      = Math.floor(Math.random()*6) - 1; // -1 to +5
+      b.previousLevel  = b.level;
+      b.level          = Math.min(100, Math.max(0, b.level + delta));
+      b.temp           = Math.min(42, Math.max(24, b.temp     + Math.floor(Math.random()*3)-1));
+      b.humidity       = Math.min(95, Math.max(35, b.humidity + Math.floor(Math.random()*4)-1));
+      b.gas            = Math.min(999,Math.max(50, b.gas      + Math.floor(Math.random()*20)-5));
+      /* Re-compute AI fields */
+      b.priority       = getPriority(b.level, b.previousLevel);
+      b.priorityScore  = getPriorityScore(b);
+      b.prediction     = predictFillTime(b.level, b.previousLevel);
+      b.predConf       = getPredictionConfidence(b.level, b.previousLevel);
+    });
+    filterBins(cf);
+    showToast(currentLang==='ta'
+      ? '🔄 தரவு புதுப்பிக்கப்பட்டது!'
+      : '🔄 Live data updated!');
+  }, REFRESH_INTERVAL * 1000);
+}
+
+/* Stop auto-refresh (called on logout) */
+function stopAutoRefresh(){
+  clearInterval(autoRefreshInterval);
+  clearInterval(countdownTimer);
+}
+
+/* ═══════════════════════════════════════════
+   STATUS CONFIG
+═══════════════════════════════════════════ */
+const stConf = {
+  enroute:   {icon:'🔄', label:'En Route',   cls:'enroute',   col:'var(--blue)'},
+  collecting:{icon:'✅', label:'Collecting', cls:'collecting', col:'var(--green)'},
+  idle:      {icon:'💤', label:'Idle',        cls:'idle',       col:'var(--muted)'},
+  done:      {icon:'🏁', label:'Done Today', cls:'done',       col:'var(--purple)'},
+};
+
+/* ═══════════════════════════════════════════
+   TRUCK KPI
+═══════════════════════════════════════════ */
+function updateTruckKPI(data){
+  const er = data.filter(t=>t.status==='enroute').length;
+  const co = data.filter(t=>t.status==='collecting').length;
+  const dn = data.filter(t=>t.status==='done').length;
+  const al = Math.round(data.reduce((a,t)=>a+t.load,0)/data.length);
+  document.getElementById('tkpi-total').textContent     = data.length;
+  document.getElementById('tkpi-enroute').textContent   = er;
+  document.getElementById('tkpi-collecting').textContent= co;
+  document.getElementById('tkpi-done').textContent      = dn;
+  document.getElementById('tkpi-load').textContent      = al+'%';
+}
+
+/* ═══════════════════════════════════════════
+   RENDER TRUCK CARDS
+═══════════════════════════════════════════ */
+let selectedTruck = null;
+let currentTrucks = [...truckData];
+
+function renderTrucks(data){
+  currentTrucks = data;
+  updateTruckKPI(truckData); // always use full data for KPIs
+  const container = document.getElementById('truckCards');
+  container.innerHTML='';
+  if(!data.length){
+    container.innerHTML='<div style="padding:30px;text-align:center;color:var(--muted);font-weight:700;">No trucks match this filter</div>';
+    return;
+  }
+  data.forEach((truck,i)=>{
+    const sc = stConf[truck.status];
+    const loadColor = truck.load>=80?'var(--red)':truck.load>=50?'var(--yellow)':'var(--green)';
+    const isSelected = selectedTruck && selectedTruck.id===truck.id;
+    const card = document.createElement('div');
+    card.className=`truck-card st-${sc.cls}${isSelected?' selected':''}`;
+    card.style.animationDelay=(i*.08)+'s';
+    card.onclick=()=>selectTruck(truck,card);
+    card.innerHTML=`
+      <div class="tc-top">
+        <div class="tc-truck-icon st-${sc.cls}">🚛</div>
+        <div class="tc-info">
+          <div class="tc-id">${truck.id}</div>
+          <div class="tc-driver">👷 ${truck.driver}</div>
+        </div>
+        <div class="tc-status-badge">${sc.icon} ${sc.label}</div>
+      </div>
+      <div class="tc-stats">
+        <div class="tc-stat">
+          <div class="tc-stat-label">📦 Load</div>
+          <div class="tc-stat-value" style="color:${loadColor}">${truck.load}%</div>
+          <div class="load-bar-track"><div class="load-bar-fill" data-w="${truck.load}" style="background:${loadColor}"></div></div>
+        </div>
+        <div class="tc-stat">
+          <div class="tc-stat-label">🗺️ Zone</div>
+          <div class="tc-stat-value" style="font-size:.76rem;color:var(--muted)">${truck.zone.split('·')[0].trim()}</div>
+        </div>
+        <div class="tc-stat">
+          <div class="tc-stat-label">🏁 Trips Today</div>
+          <div class="tc-stat-value" style="color:var(--purple)">${truck.trips}</div>
+        </div>
+        <div class="tc-stat">
+          <div class="tc-stat-label">📏 Distance</div>
+          <div class="tc-stat-value" style="color:var(--blue)">${truck.distKm} km</div>
+        </div>
+      </div>
+      <div class="tc-bottom">
+        <div class="tc-bins-serving">
+          🗑️ ${truck.binsServing.map(b=>`<span class="tc-bin-tag">${b}</span>`).join('')}
+        </div>
+        <a class="tc-call-btn" href="tel:${truck.phone.replace(/\s/g,'')}">📞 Call</a>
+      </div>`;
+    container.appendChild(card);
+  });
+  // animate load bars
+  requestAnimationFrame(()=>setTimeout(()=>{
+    container.querySelectorAll('.load-bar-fill').forEach(el=>el.style.width=el.dataset.w+'%');
+  },80));
+  // re-select if previously selected
+  if(selectedTruck){
+    const match=data.find(t=>t.id===selectedTruck.id);
+    if(match) selectTruck(match, container.querySelector('.truck-card'));
+  }
+}
+
+/* ═══════════════════════════════════════════
+   SELECT TRUCK → show map
+═══════════════════════════════════════════ */
+function selectTruck(truck, cardEl){
+  selectedTruck = truck;
+  // highlight
+  document.querySelectorAll('.truck-card').forEach(c=>c.classList.remove('selected'));
+  if(cardEl) cardEl.classList.add('selected');
+
+  const sc = stConf[truck.status];
+
+  // map header
+  document.getElementById('truck-map-title').textContent = `${truck.id} — ${truck.driver}`;
+  const statusEl = document.getElementById('truck-map-status');
+  statusEl.textContent = sc.icon+' '+sc.label;
+  statusEl.className   = `tc-status-badge badge-${sc.cls}`;
+  statusEl.style.display='flex';
+
+  // iframe
+  const overlay = document.getElementById('truck-map-overlay');
+  const iframe  = document.getElementById('truck-map-iframe');
+  overlay.style.opacity='1'; overlay.style.pointerEvents='auto';
+  iframe.style.display='block';
+  const bbox=`${(truck.lngDec-.014).toFixed(4)}%2C${(truck.latDec-.009).toFixed(4)}%2C${(truck.lngDec+.014).toFixed(4)}%2C${(truck.latDec+.009).toFixed(4)}`;
+  iframe.src=`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${truck.latDec}%2C${truck.lngDec}`;
+  iframe.onload=()=>{overlay.style.opacity='0';setTimeout(()=>overlay.style.pointerEvents='none',400);};
+
+  // detail strip
+  const loadColor = truck.load>=80?'var(--red)':truck.load>=50?'var(--yellow)':'var(--green)';
+  document.getElementById('tds-driver').textContent  = truck.driver;
+  document.getElementById('tds-contact').textContent = truck.phone;
+  document.getElementById('tds-contact').style.color = 'var(--green)';
+  document.getElementById('tds-load').textContent    = truck.load+'% of capacity';
+  document.getElementById('tds-load').style.color    = loadColor;
+  document.getElementById('tds-bins').textContent    = truck.binsServing.join(', ');
+  document.getElementById('tds-started').textContent = truck.started;
+  document.getElementById('tds-map-link').href=`https://www.openstreetmap.org/?mlat=${truck.latDec}&mlon=${truck.lngDec}#map=16/${truck.latDec}/${truck.lngDec}`;
+  document.getElementById('truck-detail-strip').style.display='flex';
+}
+
+/* ═══════════════════════════════════════════
+   FILTER TRUCKS
+═══════════════════════════════════════════ */
+function filterTrucks(f, btn){
+  document.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const fd = f==='all' ? truckData : truckData.filter(t=>t.status===f);
+  renderTrucks(fd);
+}
+
+/* ═══════════════════════════════════════════
+   🛡️ GLOBAL ERROR HANDLING
+═══════════════════════════════════════════ */
+
+function showError(title, message, detail='', icon='⚠️'){
+  document.getElementById('errIcon').textContent    = icon;
+  document.getElementById('errTitle').textContent   = title;
+  document.getElementById('errMessage').textContent = message;
+  const det = document.getElementById('errDetails');
+  if(detail){
+    det.style.display='block';
+    det.textContent = detail;
+  } else {
+    det.style.display='none';
+  }
+  document.getElementById('error-overlay').classList.add('show');
+}
+
+function dismissError(){
+  document.getElementById('error-overlay').classList.remove('show');
+}
+
+function showErrorToast(msg){
+  const t=document.getElementById('toast');
+  t.className='show error';
+  t.querySelector('#toastMsg').textContent=msg;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.className='',5000);
+}
+
+function showWarnToast(msg){
+  const t=document.getElementById('toast');
+  t.className='show warn';
+  t.querySelector('#toastMsg').textContent=msg;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.className='',5000);
+}
+
+/* ── Catch all uncaught JS errors ── */
+window.onerror = function(msg, src, line, col, err){
+  /* Ignore minor third-party errors */
+  if(src && (src.includes('leaflet') || src.includes('d3'))) return false;
+  console.error('Dashboard error:', msg, err);
+  showErrorToast(`⚠️ JS Error: ${msg.substring(0,60)}`);
+  return false; /* don't show browser default */
+};
+
+/* ── Catch unhandled promise rejections ── */
+window.addEventListener('unhandledrejection', e=>{
+  console.error('Unhandled promise rejection:', e.reason);
+  showWarnToast(`⚠️ ${String(e.reason).substring(0,70)}`);
+});
+
+/* ── Network / offline detection ── */
+window.addEventListener('online',  ()=>showToast('🌐 Back online! Dashboard connected.'));
+window.addEventListener('offline', ()=>showError(
+  '📡 No Internet Connection',
+  'Your device is offline. The dashboard needs internet to load maps and sync with the IoT sensor network.',
+  'Check your Wi-Fi or mobile data and try again.',
+  '📡'
+));
+
+/* ── API health check with error toast ── */
+function checkAPIHealth(){
+  fetch('http://localhost:5000/api/health', {signal: AbortSignal.timeout(3000)})
+    .then(r=>{
+      if(!r.ok) throw new Error(`API returned ${r.status}`);
+      return r.json();
+    })
+    .then(data=>{
+      if(data.status==='ok'){
+        showMLBadge && showMLBadge(true);
+      }
+    })
+    .catch(err=>{
+      showMLBadge && showMLBadge(false);
+      /* Don't show full error overlay for API — just toast */
+      showWarnToast('⚡ ML API offline — using rule-based mode');
+    });
+}
+
+/* ── Safe fetch wrapper used throughout dashboard ── */
+async function safeFetch(url, options={}, fallback=null){
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(5000)
+    });
+    if(!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+    return await res.json();
+  } catch(err) {
+    if(err.name==='TimeoutError'){
+      showWarnToast(`⏱️ Request timed out — ${url.split('/').pop()}`);
+    } else if(err.name==='TypeError'){
+      showWarnToast(`🔌 Cannot reach server — check Flask is running`);
+    } else {
+      showWarnToast(`⚠️ ${err.message.substring(0,60)}`);
+    }
+    return fallback;
+  }
+}
+
+/* ══════════════════════════════════════════
+   SESSION — check login & show user pill
+══════════════════════════════════════════ */
+(function initSession(){
+  const user = JSON.parse(
+    sessionStorage.getItem('sb_user') ||
+    localStorage.getItem('sb_user') || 'null'
+  );
+  if(!user || !user.loggedIn){
+    /* Not logged in → redirect to login page */
+    window.location.href = 'login.html';
+    return;
+  }
+  /* Show user pill in header */
+  const pill = document.getElementById('userPill');
+  if(pill){
+    document.getElementById('userAvatar').textContent = user.avatar || 'SV';
+    document.getElementById('userName').textContent   = user.name   || 'Supervisor';
+    document.getElementById('userRole').textContent   = user.role   || 'Supervisor';
+    pill.style.display = 'flex';
+  }
+})();
+
+function handleLogout(){
+  if(!confirm('Sign out of SmartBin City?')) return;
+  stopAutoRefresh();
+  sessionStorage.removeItem('sb_user');
+  localStorage.removeItem('sb_user');
+  window.location.href = 'login.html';
+}
+function showSkeletons(count){
+  const grid = document.getElementById('binsGrid');
+  grid.innerHTML = '';
+  for(let i=0;i<count;i++){
+    const sk = document.createElement('div');
+    sk.className = 'skeleton-card';
+    sk.style.animationDelay = (i * .06) + 's';
+    sk.innerHTML = `
+      <div class="sk sk-badge"></div>
+      <div class="sk-graphic"></div>
+      <div class="sk sk-title"></div>
+      <div class="sk sk-emoji"></div>
+      <div class="sk sk-bar" style="width:100%"></div>
+      <div class="sk sk-time"></div>
+      <div class="sk-pills">
+        <div class="sk sk-pill"></div>
+        <div class="sk sk-pill"></div>
+      </div>
+      <div class="sk sk-tap"></div>`;
+    grid.appendChild(sk);
+  }
+}
+
+function showTruckSkeletons(){
+  const container = document.getElementById('truckCards');
+  container.innerHTML = '';
+  for(let i=0;i<4;i++){
+    const sk = document.createElement('div');
+    sk.className = 'skeleton-card';
+    sk.style.cssText = `margin-bottom:14px;padding:16px 18px;gap:10px;border-radius:18px;animation-delay:${i*.08}s`;
+    sk.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;width:100%">
+        <div class="sk" style="width:52px;height:52px;border-radius:14px;flex-shrink:0"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+          <div class="sk" style="width:80px;height:14px;border-radius:7px"></div>
+          <div class="sk" style="width:120px;height:11px;border-radius:7px"></div>
+        </div>
+        <div class="sk" style="width:80px;height:26px;border-radius:20px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
+        <div class="sk" style="height:52px;border-radius:10px"></div>
+        <div class="sk" style="height:52px;border-radius:10px"></div>
+        <div class="sk" style="height:52px;border-radius:10px"></div>
+        <div class="sk" style="height:52px;border-radius:10px"></div>
+      </div>
+      <div class="sk" style="width:100%;height:30px;border-radius:10px"></div>`;
+    container.appendChild(sk);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   PAGE LOADER + INIT SEQUENCE
+═══════════════════════════════════════════ */
+(function boot(){
+  const bar    = document.getElementById('loader-bar');
+  const label  = document.getElementById('loader-text');
+  const steps  = [
+    { pct:20,  msg:'Connecting to Smart Waste Network…' },
+    { pct:45,  msg:'Collecting Data from Bins…'        },
+    { pct:68,  msg:'Processing in Cloud System…'       },
+    { pct:85,  msg:'Generating Insights…'              },
+    { pct:100, msg:'Launching Dashboard…'              },
+  ];
+  let step = 0;
+  const tick = setInterval(()=>{
+    if(step >= steps.length){ clearInterval(tick); return; }
+    bar.style.width   = steps[step].pct + '%';
+    label.textContent = steps[step].msg;
+    step++;
+  }, 260);
+
+  /* After loader finishes → show skeletons → then real cards */
+  setTimeout(()=>{
+    /* Hide loader */
+    document.getElementById('page-loader').classList.add('done');
+
+    /* Show skeleton cards instantly */
+    showSkeletons(binData.length);
+
+    /* Small delay then swap in real cards (simulates async data fetch) */
+    setTimeout(()=>{
+      try {
+        filterBins('all');
+        document.getElementById('tb-bins').textContent   = binData.length;
+        document.getElementById('tb-trucks').textContent = truckData.length;
+        updateTruckKPI(truckData);
+        startAutoRefresh();
+        checkAPIHealth();
+        const savedLang = localStorage.getItem('sb_lang') || 'en';
+        if(savedLang !== 'en') setLang(savedLang);
+      } catch(err){
+        console.error('Boot error:', err);
+        showError(
+          '🚨 Dashboard Failed to Load',
+          'A critical error occurred while initialising the SmartBin dashboard. Your data is safe.',
+          `Error: ${err.message}\n\nTry refreshing the page. If the problem persists, clear your browser cache.`,
+          '🚨'
+        );
+      }
+    }, 700);
+
+  }, steps.length * 260 + 200);
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+</body>
+</html>
